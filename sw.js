@@ -1,4 +1,4 @@
-const CACHE = 'first-move-v7';
+const CACHE = 'first-move-v8';
 const ASSETS = [
   './', './index.html', './styles.css', './src/app.js', './src/openings.js', './src/scoring.js', './src/variations.js',
   './src/catalog-builder.js', './src/vendor/chess.js', './data/positions.json',

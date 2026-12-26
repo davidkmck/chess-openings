@@ -96,6 +96,7 @@ function saveProgress() {
 function renderMenu() {
   $('challenge-mode').setAttribute('aria-pressed', String(mode === 'challenge'));
   $('explore-mode').setAttribute('aria-pressed', String(mode === 'explore'));
+  $('play-mode').setAttribute('aria-pressed', String(mode === 'play'));
   const list = $('opening-list');
   list.replaceChildren();
   for (const item of openings) {
@@ -147,8 +148,41 @@ function start(nextMode, preserveOrientation = false) {
   resumeTurnClock();
   $('menu').open = false;
   renderMenu();
+  if (mode === 'play') syncPlayTurn();
+  else {
+    render();
+    if (state === 'opponent') scheduleOpponent();
+  }
+}
+
+function playerColor() {
+  return flipped ? 'b' : 'w';
+}
+
+function syncPlayTurn() {
+  clearTimeout(timer);
+  if (!catalog) state = catalogFailed ? 'catalog-error' : 'loading';
+  else if (game.isGameOver()) state = 'gameover';
+  else if (!catalogMoves(catalog, game).length) state = 'catalog-end';
+  else if (game.turn() === playerColor()) state = 'turn';
+  else {
+    state = 'opponent';
+    timer = setTimeout(() => {
+      if (mode !== 'play' || state !== 'opponent' || game.turn() === playerColor()) return;
+      const moves = catalogMoves(catalog, game);
+      if (!moves.length) {
+        syncPlayTurn();
+        return;
+      }
+      const move = moves[Math.floor(Math.random() * moves.length)];
+      game.move({ from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) });
+      selected = null;
+      hinted = false;
+      updateRecognition();
+      syncPlayTurn();
+    }, 450);
+  }
   render();
-  if (state === 'opponent') scheduleOpponent();
 }
 
 function scheduleOpponent() {
@@ -221,10 +255,13 @@ function playMove(from, to, promotion) {
   game.move({ from, to, ...(promotion ? { promotion } : {}) });
   selected = null;
   hinted = false;
-  if (mode === 'explore') {
+  if (mode === 'explore' || mode === 'play') {
     updateRecognition();
-    state = 'turn';
-    render();
+    if (mode === 'play') syncPlayTurn();
+    else {
+      state = 'turn';
+      render();
+    }
   } else if (game.history().length === matchingVariations[0].moves.length) {
     finish();
   } else {
@@ -236,6 +273,7 @@ function playMove(from, to, promotion) {
 
 function selectSquare(square) {
   if (state === 'opponent' || state === 'complete' || state === 'error' || pendingPromotion) return;
+  if (mode === 'play' && state !== 'turn' && state !== 'illegal') return;
   const piece = game.get(square);
   if (selected === square) {
     selected = null;
@@ -284,7 +322,7 @@ function renderBoard(hints) {
   const columns = flipped ? [...files].reverse().join('') : files;
   const history = game.history({ verbose: true });
   const last = history[history.length - 1];
-  const legal = mode === 'explore' && selected ? game.moves({ square: selected, verbose: true }).map((move) => move.to) : [];
+  const legal = mode !== 'challenge' && selected ? game.moves({ square: selected, verbose: true }).map((move) => move.to) : [];
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const square = columns[col] + ranks[row];
@@ -375,7 +413,8 @@ function renderBoard(hints) {
 function renderPlayers() {
   const top = flipped ? 'w' : 'b';
   const bottom = flipped ? 'b' : 'w';
-  const label = (color) => `${color === 'w' ? 'WHITE' : 'BLACK'}${mode === 'challenge' ? (color === opening.color ? ' / YOU' : ' / COMPUTER') : ''}`;
+  const userColor = mode === 'play' ? playerColor() : opening.color;
+  const label = (color) => `${color === 'w' ? 'WHITE' : 'BLACK'}${mode !== 'explore' ? (color === userColor ? ' / YOU' : ' / COMPUTER') : ''}`;
   $('board-top-player').textContent = label(top);
   $('board-bottom-player').textContent = label(bottom);
 }
@@ -412,21 +451,25 @@ function renderChallenge(history) {
 
 function renderExplore(history) {
   const match = recognition[recognition.length - 1];
-  $('training-category').textContent = 'EXPLORE OPENINGS';
-  $('opening-name').textContent = 'Play both sides';
-  $('side-pill').textContent = 'FREE PLAY';
+  $('training-category').textContent = mode === 'play' ? 'PLAY OPENINGS' : 'EXPLORE OPENINGS';
+  $('opening-name').textContent = mode === 'play' ? 'Play the catalog' : 'Play both sides';
+  $('side-pill').textContent = mode === 'play' ? `PLAYING ${playerColor() === 'w' ? 'WHITE' : 'BLACK'}` : 'FREE PLAY';
   $('board-progress').textContent = `${history.length} ${history.length === 1 ? 'PLY' : 'PLIES'}`;
   $('coach-label').textContent = 'OPENING IDENTIFIER';
   $('move-count').textContent = '';
-  $('undo-button').disabled = history.length === 0;
+  $('undo-button').disabled = mode === 'play'
+    ? !game.history({ verbose: true }).some((move) => move.color === playerColor())
+    : history.length === 0;
   if (!catalog) {
     $('status-kicker').textContent = catalogFailed ? 'CATALOG UNAVAILABLE' : 'LOADING CATALOG';
     $('status-title').textContent = catalogFailed ? 'Identification unavailable.' : 'Getting ready.';
-    $('status-message').textContent = catalogFailed ? 'Legal moves still work. Reconnect and reload to try again.' : 'Loading the offline opening catalog.';
+    $('status-message').textContent = catalogFailed
+      ? (mode === 'play' ? 'Reconnect and reload to play against the catalog.' : 'Legal moves still work. Reconnect and reload to try again.')
+      : 'Loading the offline opening catalog.';
   } else if (!history.length) {
     $('status-kicker').textContent = 'YOUR BOARD';
     $('status-title').textContent = 'Make the first move.';
-    $('status-message').textContent = 'Play both sides. We’ll identify openings as they appear.';
+    $('status-message').textContent = mode === 'play' ? 'Play a move; the computer replies from the opening catalog.' : 'Play both sides. We’ll identify openings as they appear.';
   } else if (!match.matched) {
     $('status-kicker').textContent = 'OUT OF CATALOG';
     $('status-title').textContent = 'No known continuation.';
@@ -442,26 +485,38 @@ function renderExplore(history) {
   if (game.isCheckmate()) $('status-message').textContent += ' Checkmate.';
   else if (game.isDraw()) $('status-message').textContent += ' The game is drawn.';
   else if (game.isCheck()) $('status-message').textContent += ' Check.';
+  if (mode === 'play' && state === 'opponent') {
+    $('status-kicker').textContent = 'COMPUTER’S TURN';
+    $('status-message').textContent += ' The computer is choosing a catalogued move.';
+  } else if (mode === 'play' && state === 'catalog-end') {
+    $('status-kicker').textContent = 'PLAY STOPPED';
+    $('status-title').textContent = match?.matched ? 'End of catalogued line.' : 'Outside the catalog.';
+    $('status-message').textContent = `${match?.name ? `Last identified: ${match.name.name}. ` : ''}No catalogued continuation is available. Undo your last move or restart.`;
+  } else if (mode === 'play' && state === 'gameover') {
+    $('status-kicker').textContent = 'GAME OVER';
+    $('status-title').textContent = game.isCheckmate() ? 'Checkmate.' : 'Game drawn.';
+    $('status-message').textContent = 'Undo your last move or restart.';
+  }
 }
 
 function render() {
-  const hints = !hinted ? [] : mode === 'explore' ? (catalog ? catalogMoves(catalog, game) : []) : challengeMoves();
+  const hints = !hinted ? [] : mode !== 'challenge' ? (catalog ? catalogMoves(catalog, game) : []) : challengeMoves();
   renderBoard(hints);
   renderPlayers();
   const history = game.history();
-  $('hint-button').textContent = mode === 'explore' ? (hinted ? '✦  Hide hints' : '✦  Show hints') : '✦  Show a hint';
-  if (mode === 'explore') {
+  $('hint-button').textContent = mode !== 'challenge' ? (hinted ? '✦  Hide hints' : '✦  Show hints') : '✦  Show a hint';
+  if (mode !== 'challenge') {
     $('hint-button').setAttribute('aria-pressed', String(hinted));
-    $('hint-button').disabled = !catalog;
+    $('hint-button').disabled = !catalog || (mode === 'play' && state !== 'turn' && state !== 'illegal');
   } else {
     $('hint-button').removeAttribute('aria-pressed');
   }
   $('flip-button').setAttribute('aria-pressed', String(flipped));
-  $('hint-message').hidden = mode !== 'explore' || !hinted;
+  $('hint-message').hidden = mode === 'challenge' || !hinted;
   $('hint-message').textContent = hints.length
     ? `Catalogued moves: ${hints.map((move) => move.san).join(', ')}.`
     : 'No catalogued next moves from this position.';
-  $('undo-button').hidden = mode !== 'explore';
+  $('undo-button').hidden = mode === 'challenge';
   $('challenge-progress').hidden = mode !== 'challenge';
   $('best-score').hidden = mode !== 'challenge';
   $('turn-label').textContent = `${game.turn() === 'w' ? 'WHITE' : 'BLACK'} TO MOVE`;
@@ -493,6 +548,10 @@ $('explore-mode').addEventListener('click', () => {
   start('explore');
   $('menu').querySelector('summary').focus({ preventScroll: true });
 });
+$('play-mode').addEventListener('click', () => {
+  start('play', true);
+  $('menu').querySelector('summary').focus({ preventScroll: true });
+});
 $('hint-button').addEventListener('click', () => {
   if (mode === 'challenge' && !hinted) hintedTurns++;
   hinted = mode === 'explore' ? !hinted : true;
@@ -500,16 +559,28 @@ $('hint-button').addEventListener('click', () => {
   render();
 });
 $('undo-button').addEventListener('click', () => {
-  if (!game.undo()) return;
-  recognition.pop();
+  clearTimeout(timer);
+  let undone;
+  do {
+    undone = game.undo();
+    if (!undone) return;
+    recognition.pop();
+  } while (mode === 'play' && undone.color !== playerColor());
   selected = null;
   hinted = false;
-  state = 'turn';
-  render();
+  if (mode === 'play') syncPlayTurn();
+  else {
+    state = 'turn';
+    render();
+  }
 });
 $('flip-button').addEventListener('click', () => {
   flipped = !flipped;
-  render();
+  if (mode === 'play') {
+    selected = null;
+    hinted = false;
+    syncPlayTurn();
+  } else render();
 });
 $('restart-button').addEventListener('click', () => start(mode, true));
 $('completion-replay').addEventListener('click', () => start('challenge', true));
@@ -560,16 +631,18 @@ fetch('./data/positions.json')
   })
   .then((data) => {
     catalog = data;
-    if (mode === 'explore') {
+    if (mode === 'explore' || mode === 'play') {
       rebuildRecognition();
-      render();
+      if (mode === 'play') syncPlayTurn();
+      else render();
     }
   })
   .catch((error) => {
     console.error('Unable to load opening catalog:', error);
     catalogFailed = true;
     notice('The opening catalog could not be loaded. Reconnect and reload to enable identification.');
-    if (mode === 'explore') render();
+    if (mode === 'play') syncPlayTurn();
+    else if (mode === 'explore') render();
   });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('./sw.js').catch((error) => {
