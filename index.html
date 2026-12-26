@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#172922">
+    <meta name="description" content="Practice and explore chess openings, even offline.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <link rel="stylesheet" href="./styles.css">
+    <title>First Move — Opening practice</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="First Move home"><span class="brand-mark">♞</span><span>first<span class="brand-accent">move</span></span></a>
+        <div class="top-actions">
+          <button class="install-button" id="install-button" hidden>Install</button>
+          <details class="menu" id="menu">
+            <summary aria-label="Open menu"><span aria-hidden="true">☰</span> Menu</summary>
+            <nav class="menu-panel" aria-label="Practice modes">
+              <p class="menu-label">PRACTICE MODE</p>
+              <button id="challenge-mode" class="mode-button" type="button"><span>♞</span><span><strong>Opening challenges</strong><small>Practice a specific line</small></span></button>
+              <div id="opening-list" class="opening-list" aria-label="Choose a challenge"></div>
+              <button id="explore-mode" class="mode-button" type="button"><span>♧</span><span><strong>Explore openings</strong><small>Play both sides freely</small></span></button>
+            </nav>
+          </details>
+        </div>
+      </header>
+
+      <main class="workspace" aria-label="Opening trainer">
+        <div class="training-header">
+          <div><p class="eyebrow" id="training-category"></p><h1 id="opening-name"></h1></div>
+          <span class="side-pill" id="side-pill"></span>
+        </div>
+        <div class="board-layout">
+          <div class="board-column">
+            <div class="board-topline"><span id="board-top-player"></span><span id="board-progress"></span></div>
+            <div id="board" class="board" role="group" aria-label="Chess board"></div>
+            <div class="board-bottomline"><span id="board-bottom-player"></span><span id="turn-label"></span></div>
+            <div class="action-row">
+              <button class="primary-button" id="hint-button" type="button">✦ &nbsp; Show a hint</button>
+              <button class="secondary-button" id="undo-button" type="button" hidden>↶ &nbsp; Undo move</button>
+              <button class="secondary-button icon-button" id="restart-button" type="button" aria-label="Restart" title="Restart">↺</button>
+            </div>
+          </div>
+          <div class="coach">
+            <div class="coach-card" aria-live="polite">
+              <div class="coach-title"><span>✳</span><span id="coach-label">YOUR PRACTICE</span><span class="coach-number" id="move-count"></span></div>
+              <div class="coach-content">
+                <p class="status-kicker" id="status-kicker"></p>
+                <h2 id="status-title"></h2>
+                <p id="status-message"></p>
+                <div id="challenge-progress"><div class="progress-track"><div id="progress-fill"></div></div><div class="progress-caption"><span>LINE PROGRESS</span><span id="progress-label"></span></div></div>
+              </div>
+            </div>
+            <div class="move-section"><div class="move-heading"><span>THE LINE SO FAR</span><span id="move-summary"></span></div><div id="move-history" class="move-history"></div></div>
+            <p class="coach-footnote">✧ &nbsp; One good move at a time.</p>
+          </div>
+        </div>
+      </main>
+      <p id="app-notice" class="app-notice" role="status" hidden></p>
+    </div>
+    <dialog id="promotion-dialog" aria-labelledby="promotion-title">
+      <h2 id="promotion-title">Choose a promotion</h2>
+      <div class="promotion-options">
+        <button type="button" data-promotion="q">Queen</button>
+        <button type="button" data-promotion="r">Rook</button>
+        <button type="button" data-promotion="b">Bishop</button>
+        <button type="button" data-promotion="n">Knight</button>
+      </div>
+      <button id="cancel-promotion" class="cancel-button" type="button">Cancel</button>
+    </dialog>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

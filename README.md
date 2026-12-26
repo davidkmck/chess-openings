@@ -1,0 +1,38 @@
+# First Move
+
+A small, phone-first, offline chess opening trainer. Open the menu to choose a mode:
+
+- **Opening challenges:** practice one of four fixed lines as White or Black. Hints explain the next move and completed lines are saved on this device.
+- **Explore openings:** move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
+
+## Run locally
+
+Serve this directory over HTTP (opening `index.html` directly does not enable the service worker). For example:
+
+On Windows, run:
+
+```powershell
+.\serve.ps1
+```
+
+Visit `http://127.0.0.1:8000`. Press Ctrl+C to stop the server. Use `.\serve.ps1 -Port 8001` to choose another port.
+
+Alternatively, if Python is installed:
+
+```sh
+python -m http.server 8000
+```
+
+Then visit `http://localhost:8000`. No build step or application dependencies are required.
+
+Once the app has loaded online and its service worker has installed, it can be used offline on the same device and browser. Install it through the browser's install button or menu; on iOS, use Share → Add to Home Screen. Installation and service workers require HTTPS or localhost. Progress is stored in browser local storage and is not synced between devices.
+
+Challenges follow the selected fixed line rather than playing a full game. The identifier uses the most recently matched opening name until a more specific named position appears; it can only recognize positions in the bundled catalog. To deploy an update, increment the cache name in `sw.js`. An existing service worker updates once its old app tabs have been closed.
+
+## Data and licenses
+
+The offline position catalog is generated from the [Lichess chess-openings dataset](https://github.com/lichess-org/chess-openings), revision `48a8c0e733facfdc9a3723fe882e51ec28014074`, released under CC0. The source TSV files are included in `data`. The generator is `src/catalog-builder.js`.
+
+Legal moves are provided by [chess.js 1.4.0](https://github.com/jhlywa/chess.js), distributed under the BSD 2-Clause license in `src/vendor/CHESS-JS-LICENSE`.
+
+To run the catalog checks, start the local server and visit `http://127.0.0.1:8000/tests/catalog.html`.

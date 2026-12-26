@@ -1,0 +1,106 @@
+:root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; color: #23342b; background: #f5f3ec; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, a, summary { font: inherit; }
+button, summary { cursor: pointer; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #d69a58; outline-offset: 2px; z-index: 3; }
+[hidden] { display: none !important; }
+.app-shell { max-width: 1160px; margin: auto; padding: 0 28px 40px; }
+.topbar { height: 74px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dcdfd5; }
+.brand { display: flex; align-items: center; gap: 9px; color: #203b2e; text-decoration: none; font: bold 25px/1 Georgia, serif; letter-spacing: -1.5px; }
+.brand-mark { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #d7e5b3; color: #244734; font: 30px/1 Georgia, serif; }
+.brand-accent { color: #8c9f61; }
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.menu { position: relative; z-index: 5; }
+.menu summary, .install-button { min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #fffefa; border: 1px solid #dce5d8; border-radius: 5px; color: #315940; font-weight: bold; font-size: 12px; list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary span { font-size: 17px; }
+.menu-panel { position: absolute; top: calc(100% + 8px); right: 0; width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 90px); overflow-y: auto; background: #fffefa; border: 1px solid #dce5d8; border-radius: 7px; padding: 14px; box-shadow: 0 12px 30px #1f382c25; }
+.menu-label, .eyebrow, .side-pill, .board-topline, .board-bottomline, .coach-title, .status-kicker, .progress-caption, .move-heading { font-size: 9px; font-weight: 700; letter-spacing: 1.15px; }
+.menu-label { color: #91a078; margin: 4px 5px 10px; }
+.mode-button { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; padding: 11px 10px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #294a37; }
+.mode-button[aria-pressed="true"] { background: #edf3e6; border-color: #cfdfc5; }
+.mode-button > span:first-child { font-size: 23px; width: 23px; text-align: center; }
+.mode-button strong, .mode-button small { display: block; }
+.mode-button strong { font: bold 15px Georgia, serif; }
+.mode-button small { margin-top: 4px; color: #839287; font-size: 10px; }
+.opening-list { display: grid; gap: 3px; margin: 4px 0 10px 34px; }
+.opening-card { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 9px; text-align: left; color: #56715c; background: transparent; border: 0; border-radius: 4px; font-size: 12px; }
+.opening-card:hover, .opening-card[aria-pressed="true"] { background: #eef4e9; color: #294a37; }
+.opening-card small { color: #96a894; font-size: 9px; white-space: nowrap; }
+.workspace { padding-top: 26px; }
+.training-header { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.eyebrow { color: #91a078; margin: 0 0 6px; }
+h1, h2, p { margin-top: 0; }
+h1, h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: normal; color: #273f32; }
+h1 { margin-bottom: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -1px; }
+.side-pill { flex-shrink: 0; color: #718b6a; background: #e8efe2; border-radius: 30px; padding: 9px 11px; font-size: 8px; }
+.board-layout { display: grid; grid-template-columns: minmax(0, 620px) minmax(230px, 1fr); gap: clamp(24px, 4vw, 52px); align-items: start; }
+.board-column { min-width: 0; }
+.board-topline, .board-bottomline { display: flex; justify-content: space-between; gap: 8px; color: #8d9f90; font-size: 9px; margin: 0 0 9px; }
+.board-bottomline { margin: 10px 0 0; color: #65806c; }
+.board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 5px solid #e8eee1; border-radius: 3px; overflow: hidden; }
+.square { position: relative; min-width: 0; padding: 0; border: 0; display: grid; place-items: center; aspect-ratio: 1; touch-action: manipulation; }
+.square.light { background: #edf0df; color: #819a76; }
+.square.dark { background: #9fb594; color: #edf0df; }
+.square.last-move.light { background: #e6e8b5; }
+.square.last-move.dark { background: #b4bf86; }
+.square.selected, .square.hint-square { box-shadow: inset 0 0 0 4px #d1a459; }
+.square.legal-target::after { content: ''; position: absolute; width: 24%; aspect-ratio: 1; border-radius: 50%; background: #36583a70; pointer-events: none; }
+.square.legal-target.occupied::after { width: 80%; background: transparent; border: 4px solid #36583a80; }
+.piece { font-family: 'Segoe UI Symbol', 'Arial Unicode MS', serif; font-size: clamp(30px, 5vw, 65px); line-height: 1; user-select: none; }
+.white-piece { color: #fffdf5; -webkit-text-stroke: 1px #526454; text-shadow: 0 2px 1px #495b4960; }
+.black-piece { color: #263d30; text-shadow: 0 1px 1px #fff4; }
+.coordinate { position: absolute; font: bold 9px/1 Arial, sans-serif; }
+.rank { top: 4px; left: 4px; }
+.file { bottom: 4px; right: 4px; }
+.action-row { display: flex; gap: 8px; margin-top: 14px; }
+.primary-button, .secondary-button { min-height: 44px; padding: 0 15px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+.primary-button { flex: 1; background: #315940; color: #fff; border: 1px solid #315940; }
+.primary-button:hover:not(:disabled) { background: #244831; }
+button:disabled { opacity: .5; cursor: default; }
+.secondary-button { background: #fffefa; border: 1px solid #dce5d8; color: #55725c; }
+#undo-button { flex: 1; }
+.icon-button { min-width: 48px; font-size: 22px; }
+.coach { padding-top: 19px; min-width: 0; }
+.coach-card { border: 1px solid #e3eade; border-radius: 5px; background: #fffefa; overflow: hidden; }
+.coach-title { display: flex; align-items: center; gap: 8px; padding: 12px 15px; background: #f0f5eb; color: #809679; }
+.coach-title > span:first-child { font-size: 15px; }
+.coach-number { margin-left: auto; color: #8fa28b; }
+.coach-content { padding: 21px 18px 18px; }
+.status-kicker { color: #91a978; margin-bottom: 9px; }
+.coach h2 { font-size: 24px; letter-spacing: -.5px; margin-bottom: 10px; overflow-wrap: anywhere; }
+#status-message { color: #7c8e80; font-size: 12px; line-height: 1.6; margin-bottom: 0; }
+#challenge-progress { margin-top: 18px; }
+.progress-track { height: 4px; background: #edf1e9; border-radius: 4px; overflow: hidden; }
+#progress-fill { width: 0; height: 100%; background: #a2bb80; transition: width .2s; }
+.progress-caption { display: flex; justify-content: space-between; color: #9daa9d; font-size: 8px; margin-top: 9px; }
+.move-section { margin-top: 24px; }
+.move-heading { display: flex; justify-content: space-between; color: #96a598; padding-bottom: 11px; border-bottom: 1px solid #dfe7dd; }
+.move-history { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.history-empty { color: #9daea0; font-size: 11px; font-style: italic; }
+.move-pair { background: #e9eee5; color: #5e7663; border-radius: 3px; padding: 6px 8px; font-size: 11px; white-space: pre; }
+.coach-footnote { color: #96a798; font-size: 11px; margin: 28px 0 0; }
+.app-notice { position: fixed; bottom: 18px; right: 18px; z-index: 10; max-width: 360px; background: #253e30; color: #fff; border-radius: 5px; padding: 14px 18px; font-size: 12px; line-height: 1.5; box-shadow: 0 5px 25px #0003; }
+dialog { max-width: calc(100vw - 32px); padding: 24px; border: 1px solid #dce5d8; border-radius: 7px; color: #294a37; background: #fffefa; }
+dialog::backdrop { background: #17292299; }
+dialog h2 { margin-bottom: 18px; font-size: 24px; }
+.promotion-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.promotion-options button, .cancel-button { min-height: 44px; padding: 0 12px; border: 1px solid #dce5d8; border-radius: 4px; background: #edf3e6; color: #294a37; }
+.cancel-button { margin-top: 12px; background: transparent; }
+@media (max-width: 700px) {
+  .app-shell { padding: 0 12px 32px; }
+  .topbar { height: 59px; }
+  .brand { font-size: 21px; }
+  .brand-mark { width: 34px; height: 34px; font-size: 26px; }
+  .workspace { padding-top: 14px; }
+  .training-header { margin-bottom: 12px; }
+  .board-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .board-column { width: min(100%, 560px); margin: auto; }
+  .board { border-width: 4px; }
+  .piece { font-size: clamp(28px, 9.5vw, 62px); }
+  .coach { padding-top: 0; }
+  .coach-content { padding: 16px; }
+  .coach h2 { font-size: 21px; }
+  .coach-footnote { margin-top: 20px; }
+}
