@@ -3,12 +3,12 @@
 A small, phone-first, offline chess opening trainer. Open the menu to choose a mode:
 
 - **Opening challenges:** practice two curated variations for each of 20 openings as White or Black. Choose between the supported moves as you play. Finishes and personal best scores are saved on this device. A star marks an opening once you complete every supported variation without a mistake; hints do not prevent mastery.
-- **Explore openings** (the default): move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Show hints to see arrows and notation for catalogued next moves, or undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
-- **Play openings:** play one side while the computer chooses among catalogued continuations. During the first three moves, it favors moves observed more often in a sample of Lichess games; later or unseen move sequences use equal odds. Every catalogued move remains possible. Flip the board to switch sides immediately; the player always controls the pieces at the bottom. Legal moves outside the catalog are allowed. When no catalogued continuation exists, restart, undo, or continue against the offline chess engine. The engine's search depth can be set to 1 or 2 plies (individual moves). Undo keeps the engine active until restart; undo takes back through your last move.
+- **Explore openings:** move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Show hints to see arrows and notation for catalogued next moves, or undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
+- **Play openings** (the default): play one side while the computer chooses among catalogued continuations. During the first three moves, it favors moves observed more often in a sample of Lichess games; later or unseen move sequences use equal odds. Every catalogued move remains possible. Flip the board to switch sides immediately; the player always controls the pieces at the bottom. Legal moves outside the catalog are allowed. When no catalogued continuation exists, restart, undo, or continue against the offline chess engine. The engine's search depth can be set to 1 or 2 plies (individual moves). Undo keeps the engine active until restart; undo takes back through your last move. A completed game shows its result, with a special celebration when you win by checkmate.
 
 Use the flip button to view the board from either side in all modes. During catalog play, the computer picks a catalogued move without evaluating its strength. The optional engine uses a shallow material and positioning evaluation; it is a basic opponent, not a full-strength chess engine. Hints show catalogued moves and are unavailable once engine play starts.
 
-Open **Menu → Board appearance** to choose a board color and classic or modern pieces. Appearance is saved on this device and works offline.
+Open **Menu → Board appearance** to choose a board color and classic, modern, or minimal pieces. Appearance is saved on this device and works offline.
 
 ### Challenge scoring
 
@@ -48,4 +48,4 @@ The offline move frequencies are derived from the first 25,623 complete rated st
 
 Legal moves are provided by [chess.js 1.4.0](https://github.com/jhlywa/chess.js), distributed under the BSD 2-Clause license in `src/vendor/CHESS-JS-LICENSE`.
 
-To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/appearance.html`, `http://127.0.0.1:8000/tests/catalog.html`, `http://127.0.0.1:8000/tests/challenges.html`, `http://127.0.0.1:8000/tests/engine.html`, and `http://127.0.0.1:8000/tests/play.html`.
+To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/appearance.html`, `http://127.0.0.1:8000/tests/catalog.html`, `http://127.0.0.1:8000/tests/challenges.html`, `http://127.0.0.1:8000/tests/engine.html`, `http://127.0.0.1:8000/tests/play.html`, and `http://127.0.0.1:8000/tests/results.html`.

@@ -116,8 +116,21 @@ dialog h2 { margin-bottom: 18px; font-size: 24px; }
 .completion-score { font: bold 32px Georgia, serif; color: #315940; }
 .completion-record { color: #a87519; font-weight: bold; font-size: 13px; }
 .completion-actions { display: flex; gap: 8px; margin-top: 20px; }
+.result-dialog { overflow: hidden; }
+.result-dialog #result-description { color: #647d67; font-size: 14px; line-height: 1.5; }
+.result-dialog.victory { border: 2px solid #d5ad5c; box-shadow: 0 0 36px #d5ad5c80; }
+.victory-sparks { display: none; position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.victory .victory-sparks { display: block; }
+.victory-sparks span { position: absolute; color: #c89a45; font-size: 25px; animation: sparkle 1.4s ease-out both; }
+.victory-sparks span:nth-child(1) { left: 8%; top: 16%; }
+.victory-sparks span:nth-child(2) { left: 24%; top: 5%; animation-delay: .12s; }
+.victory-sparks span:nth-child(3) { right: 12%; top: 12%; animation-delay: .2s; }
+.victory-sparks span:nth-child(4) { left: 10%; top: 58%; animation-delay: .28s; }
+.victory-sparks span:nth-child(5) { right: 9%; top: 52%; animation-delay: .36s; }
+.victory-sparks span:nth-child(6) { right: 25%; top: 31%; animation-delay: .16s; }
 @keyframes celebrate { from { transform: scale(.4) rotate(-35deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .celebration-mark { animation: none; } }
+@keyframes sparkle { 0% { opacity: 0; transform: scale(.2) rotate(-40deg); } 50% { opacity: 1; transform: scale(1.3) rotate(20deg); } 100% { opacity: .7; transform: scale(1) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .celebration-mark, .victory-sparks span { animation: none; } }
 @media (max-width: 700px) {
   .app-shell { padding: 0 12px 32px; }
   .topbar { height: 59px; }

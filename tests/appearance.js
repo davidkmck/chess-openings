@@ -35,6 +35,7 @@ try {
   };
   assert(app.querySelector('#board').dataset.theme === 'sage', 'The existing board theme should remain the default');
   assert(app.querySelector('#piece-style').value === 'classic', 'The existing pieces should remain the default');
+  app.querySelector('#explore-mode').click();
   app.querySelector('[data-square="e2"]').click();
   app.querySelector('[data-square="e4"]').click();
   app.querySelector('#hint-button').click();
@@ -57,8 +58,14 @@ try {
   app = await load();
   assert(app.querySelector('#board-theme').value === 'blue' && app.querySelector('#piece-style').value === 'modern', 'Appearance should survive reload');
   assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#k', 'Saved modern pieces should render after reload');
+  change('#piece-style', 'minimal');
+  assert(app.querySelectorAll('.piece-vector use').length === 32, 'Minimal pieces should render for both sides');
+  assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#minimal-k', 'Minimal pieces should use their own artwork');
+  app = await load();
+  assert(app.querySelector('#piece-style').value === 'minimal', 'Minimal pieces should survive reload');
+  app.querySelector('#explore-mode').click();
   app.querySelector('#flip-button').click();
-  assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#k', 'Flipping must retain piece appearance');
+  assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#minimal-k', 'Flipping must retain piece appearance');
   localStorage.setItem(key, '{"theme":"wood","pieces":"letters"}');
   app = await load();
   assert(app.querySelector('#board-theme').value === 'wood' && app.querySelector('#piece-style').value === 'classic', 'Retired letter pieces should become classic without changing the board theme');

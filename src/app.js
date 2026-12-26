@@ -16,7 +16,7 @@ const storageKey = 'first-move-progress-v1';
 const appearanceKey = 'first-move-appearance-v1';
 let progress = {};
 let opening = openings[0];
-let mode = 'explore';
+let mode = 'play';
 let game = new Chess();
 let flipped = false;
 let selected = null;
@@ -39,6 +39,7 @@ let hintedTurns = 0;
 let matchingVariations = [];
 let engineMode = false;
 let engineWorker = null;
+let playResult = null;
 
 function variationIds(item) {
   return variationsFor(item).map((variation) => variation.id);
@@ -175,7 +176,9 @@ function start(nextMode, preserveOrientation = false) {
   clearTimeout(timer);
   stopEngine();
   engineMode = false;
+  playResult = null;
   if ($('catalog-dialog').open) $('catalog-dialog').close();
+  if ($('result-dialog').open) $('result-dialog').close();
   if ($('completion-dialog').open) $('completion-dialog').close();
   if ($('promotion-dialog').open) $('promotion-dialog').close();
   pendingPromotion = null;
@@ -275,12 +278,44 @@ function showCatalogDialog() {
   if (!$('catalog-dialog').open) $('catalog-dialog').showModal();
 }
 
+function getPlayResult() {
+  if (game.isCheckmate()) {
+    const winner = game.turn() === 'w' ? 'Black' : 'White';
+    const won = game.turn() !== playerColor();
+    return {
+      won,
+      title: won ? 'Checkmate! You win!' : 'Checkmate.',
+      description: `${winner} wins by checkmate.${won ? ' Brilliant finish!' : ' The computer wins this game.'}`
+    };
+  }
+  const reason = game.isStalemate() ? 'Stalemate'
+    : game.isInsufficientMaterial() ? 'Insufficient material'
+    : game.isThreefoldRepetition() ? 'Threefold repetition'
+    : game.isDrawByFiftyMoves() ? 'Fifty-move rule' : 'Draw';
+  return { won: false, title: 'Game drawn.', description: `${reason}.` };
+}
+
+function showResultDialog() {
+  $('result-title').textContent = playResult.title;
+  $('result-description').textContent = playResult.description;
+  $('result-mark').textContent = playResult.won ? '★' : '♞';
+  $('result-dialog').classList.toggle('victory', playResult.won);
+  if (!$('result-dialog').open) $('result-dialog').showModal();
+}
+
 function syncPlayTurn() {
   clearTimeout(timer);
   stopEngine();
+  let finished = false;
   if (!catalog) state = catalogFailed ? 'catalog-error' : 'loading';
   else if (!frequencies && !frequenciesFailed) state = 'loading';
-  else if (game.isGameOver()) state = 'gameover';
+  else if (game.isGameOver()) {
+    state = 'gameover';
+    if (!playResult) {
+      playResult = getPlayResult();
+      finished = true;
+    }
+  }
   else if (!engineMode && !catalogMoves(catalog, game).length) state = 'catalog-end';
   else if (game.turn() === playerColor()) state = 'turn';
   else {
@@ -302,9 +337,14 @@ function syncPlayTurn() {
       syncPlayTurn();
     }, 450);
   }
+  if (state !== 'gameover') {
+    playResult = null;
+    if ($('result-dialog').open) $('result-dialog').close();
+  }
   render();
   if (state === 'catalog-end') showCatalogDialog();
   else if ($('catalog-dialog').open) $('catalog-dialog').close();
+  if (finished) showResultDialog();
 }
 
 function scheduleOpponent() {
@@ -459,13 +499,14 @@ function renderBoard(hints) {
       if (piece) {
         const color = piece.color === 'w' ? 'white-piece' : 'black-piece';
         let glyph;
-        if ($('piece-style').value === 'modern') {
+        const style = $('piece-style').value;
+        if (style === 'modern' || style === 'minimal') {
           const namespace = 'http://www.w3.org/2000/svg';
           glyph = document.createElementNS(namespace, 'svg');
           glyph.setAttribute('class', `piece-vector ${color}`);
           glyph.setAttribute('viewBox', '0 0 48 48');
           const shape = document.createElementNS(namespace, 'use');
-          shape.setAttribute('href', `./icons/pieces.svg#${piece.type}`);
+          shape.setAttribute('href', `./icons/pieces.svg#${style === 'minimal' ? 'minimal-' : ''}${piece.type}`);
           glyph.append(shape);
         } else {
           glyph = document.createElement('span');
@@ -641,8 +682,8 @@ function renderExplore(history) {
     $('status-message').textContent = `${match?.name ? `Last identified: ${match.name.name}. ` : ''}No catalogued continuation is available. Continue with the engine, undo, or restart.`;
   } else if (mode === 'play' && state === 'gameover') {
     $('status-kicker').textContent = 'GAME OVER';
-    $('status-title').textContent = game.isCheckmate() ? 'Checkmate.' : 'Game drawn.';
-    $('status-message').textContent = 'Undo your last move or restart.';
+    $('status-title').textContent = playResult.title;
+    $('status-message').textContent = `${playResult.description} Undo your last move or restart.`;
   }
 }
 
@@ -669,6 +710,7 @@ function render() {
   $('catalog-options').hidden = mode !== 'play' || state !== 'catalog-end';
   $('engine-settings').hidden = mode !== 'play' || !engineMode;
   $('engine-retry').hidden = mode !== 'play' || state !== 'engine-error';
+  $('result-options').hidden = mode !== 'play' || state !== 'gameover';
   $('turn-label').textContent = `${game.turn() === 'w' ? 'WHITE' : 'BLACK'} TO MOVE`;
   if (mode === 'challenge') renderChallenge(history);
   else renderExplore(history);
@@ -751,6 +793,9 @@ $('engine-depth').addEventListener('change', () => {
   if (mode === 'play' && engineMode && state === 'opponent') syncPlayTurn();
 });
 $('engine-retry').addEventListener('click', syncPlayTurn);
+$('result-options').addEventListener('click', showResultDialog);
+$('result-restart').addEventListener('click', () => start('play', true));
+$('result-dismiss').addEventListener('click', () => $('result-dialog').close());
 $('completion-replay').addEventListener('click', () => start('challenge', true));
 $('completion-dismiss').addEventListener('click', () => $('completion-dialog').close());
 document.querySelectorAll('[data-promotion]').forEach((button) => {
@@ -792,7 +837,7 @@ window.addEventListener('appinstalled', () => {
 });
 
 loadAppearance();
-start('explore');
+start('play');
 fetch('./data/opening-frequencies.json')
   .then((response) => {
     if (!response.ok) throw new Error(`Opening frequencies request failed: ${response.status}`);

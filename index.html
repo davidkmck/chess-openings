@@ -37,6 +37,7 @@
                 <select id="piece-style">
                   <option value="classic">Classic</option>
                   <option value="modern">Modern</option>
+                  <option value="minimal">Minimal</option>
                 </select>
               </details>
               <div id="opening-list" class="opening-list" aria-label="Choose a challenge"></div>
@@ -72,6 +73,7 @@
                 <p id="status-message"></p>
                 <button id="catalog-options" class="secondary-button catalog-action" type="button" hidden>Continue or restart</button>
                 <button id="engine-retry" class="secondary-button catalog-action" type="button" hidden>Retry computer move</button>
+                <button id="result-options" class="secondary-button catalog-action" type="button" hidden>View result</button>
                 <div id="engine-settings" class="engine-settings" hidden>
                   <label for="engine-depth">Computer depth</label>
                   <select id="engine-depth"><option value="1">1 ply</option><option value="2" selected>2 plies</option></select>
@@ -125,6 +127,17 @@
       </div>
       <button id="catalog-undo" class="cancel-button" type="button">Undo last move</button>
       <button id="catalog-dismiss" class="cancel-button" type="button">Close</button>
+    </dialog>
+    <dialog id="result-dialog" class="completion-dialog result-dialog" aria-labelledby="result-title" aria-describedby="result-description">
+      <div class="victory-sparks" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span><span>✧</span></div>
+      <div id="result-mark" class="celebration-mark" aria-hidden="true"></div>
+      <p class="status-kicker" id="result-kicker">GAME COMPLETE</p>
+      <h2 id="result-title"></h2>
+      <p id="result-description"></p>
+      <div class="completion-actions">
+        <button id="result-restart" class="primary-button" type="button">Play again</button>
+        <button id="result-dismiss" class="secondary-button" type="button">View board</button>
+      </div>
     </dialog>
     <script type="module" src="./src/app.js"></script>
   </body>

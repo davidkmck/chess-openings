@@ -38,6 +38,7 @@ try {
   const plies = () => app.querySelector('#board-progress').textContent;
   const kicker = () => app.querySelector('#status-kicker').textContent;
 
+  assert(app.querySelector('#training-category').textContent === 'PLAY OPENINGS', 'Play openings should be the default mode');
   click('#play-mode');
   await waitFor(() => kicker() === 'YOUR BOARD', 'Opening frequencies did not load');
   assert(app.querySelector('#side-pill').textContent === 'PLAYING WHITE', 'White is the default side');
