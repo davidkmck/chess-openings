@@ -52,6 +52,12 @@ try {
   assert(plies() === '0 PLIES' && !app.querySelector('#catalog-dialog').open, 'Dialog restart should begin a new catalog game');
   click('#hint-button');
   assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Hints should show catalogued choices');
+  assert(app.querySelector('#hint-button').getAttribute('aria-pressed') === 'true' && !app.querySelector('#hint-message').hidden, 'Visible hints should be indicated');
+  click('#hint-button');
+  assert(app.querySelectorAll('.hint-arrows line').length === 0 && app.querySelector('#hint-message').hidden, 'Hide hints should remove the arrows and message');
+  assert(app.querySelector('#hint-button').getAttribute('aria-pressed') === 'false' && app.querySelector('#hint-button').textContent.includes('Show hints'), 'The hint control should return to its off state');
+  click('#hint-button');
+  assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Hints should be available again after hiding');
   move('e2', 'e4');
   await waitFor(() => plies() === '2 PLIES', 'Computer did not reply');
   const game = new Chess();
@@ -158,6 +164,10 @@ try {
   click('#explore-mode');
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert(plies() === '0 PLIES' && app.querySelector('#training-category').textContent === 'EXPLORE OPENINGS', 'Changing modes must cancel the computer');
+  click('#hint-button');
+  assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Explore hints should still appear');
+  click('#hint-button');
+  assert(app.querySelectorAll('.hint-arrows line').length === 0 && app.querySelector('#hint-message').hidden, 'Explore hints should still hide');
   click('#flip-button');
   click('#play-mode');
   assert(app.querySelector('#side-pill').textContent === 'PLAYING BLACK', 'Entering play must retain the chosen orientation');
@@ -166,6 +176,10 @@ try {
   click('#restart-button');
   await waitFor(() => plies() === '1 PLY', 'Computer should open after restart');
   assert(app.querySelector('[data-square="e4"]').getAttribute('aria-label') === 'e4, white pawn', 'Computer should favor the sampled common opening moves');
+  click('#challenge-mode');
+  click('#hint-button');
+  click('#hint-button');
+  assert(app.querySelectorAll('.hint-square').length > 0 && app.querySelector('#status-message').textContent.includes('Practiced'), 'Challenge hints should remain visible when clicked again');
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}`;

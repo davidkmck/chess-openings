@@ -748,7 +748,7 @@ $('board-theme').addEventListener('change', updateAppearance);
 $('piece-style').addEventListener('change', updateAppearance);
 $('hint-button').addEventListener('click', () => {
   if (mode === 'challenge' && !hinted) hintedTurns++;
-  hinted = mode === 'explore' ? !hinted : true;
+  hinted = mode === 'challenge' ? true : !hinted;
   if (mode === 'challenge') state = 'turn';
   render();
 });
