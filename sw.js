@@ -1,8 +1,8 @@
-const CACHE = 'first-move-v4';
+const CACHE = 'first-move-v5';
 const ASSETS = [
   './', './index.html', './styles.css', './src/app.js', './src/openings.js',
   './src/catalog-builder.js', './src/vendor/chess.js', './data/positions.json',
-  './manifest.webmanifest', './icons/icon.svg', './icon-192.png', './icon.png'
+  './manifest.webmanifest', './icon-192.png', './icon.png'
 ];
 
 self.addEventListener('install', (event) => {
