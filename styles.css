@@ -66,9 +66,6 @@ h1 { margin-bottom: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -1px; 
 .piece-vector { width: 80%; height: 80%; fill: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .piece-vector.white-piece { stroke: #526454; }
 .piece-vector.black-piece { stroke: #edf0df; }
-.piece-letter { width: 76%; aspect-ratio: 1; display: grid; place-items: center; border: 2px solid; border-radius: 50%; font: bold clamp(15px, 2.5vw, 29px)/1 Arial, sans-serif; text-shadow: none; -webkit-text-stroke: 0; }
-.piece-letter.white-piece { background: #fffdf5; color: #263d30; border-color: #526454; }
-.piece-letter.black-piece { background: #263d30; color: #fffdf5; border-color: #edf0df; }
 .coordinate { position: absolute; font: bold 9px/1 Arial, sans-serif; }
 .rank { top: 4px; left: 4px; }
 .file { bottom: 4px; right: 4px; }
@@ -132,7 +129,6 @@ dialog h2 { margin-bottom: 18px; font-size: 24px; }
   .board-column { width: min(100%, 560px); margin: auto; }
   .board { border-width: 4px; }
   .piece { font-size: clamp(28px, 9.5vw, 62px); }
-  .piece-letter { font-size: clamp(15px, 4.5vw, 27px); }
   .action-row { gap: 6px; }
   .primary-button, .secondary-button { min-width: 0; padding: 0 8px; }
   .icon-button { flex: 0 0 44px; }

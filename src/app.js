@@ -100,6 +100,7 @@ function saveProgress() {
 }
 
 function loadAppearance() {
+  let migrated = false;
   try {
     const stored = localStorage.getItem(appearanceKey);
     if (stored !== null) {
@@ -107,28 +108,34 @@ function loadAppearance() {
       const theme = $('board-theme');
       const style = $('piece-style');
       if (!saved || !Array.from(theme.options).some((option) => option.value === saved.theme)
-        || !Array.from(style.options).some((option) => option.value === saved.pieces)) {
+        || (saved.pieces !== 'letters' && !Array.from(style.options).some((option) => option.value === saved.pieces))) {
         throw new Error('Invalid appearance settings.');
       }
       theme.value = saved.theme;
-      style.value = saved.pieces;
+      migrated = saved.pieces === 'letters';
+      style.value = migrated ? 'classic' : saved.pieces;
     }
   } catch (error) {
     console.error('Unable to read board appearance:', error);
     notice('Saved board appearance is unavailable. Using the default appearance.');
   }
   $('board').dataset.theme = $('board-theme').value;
+  if (migrated) saveAppearance();
 }
 
-function updateAppearance() {
-  $('board').dataset.theme = $('board-theme').value;
-  render();
+function saveAppearance() {
   try {
     localStorage.setItem(appearanceKey, JSON.stringify({ theme: $('board-theme').value, pieces: $('piece-style').value }));
   } catch (error) {
     console.error('Unable to save board appearance:', error);
     notice('Board appearance could not be saved on this device.');
   }
+}
+
+function updateAppearance() {
+  $('board').dataset.theme = $('board-theme').value;
+  render();
+  saveAppearance();
 }
 
 function renderMenu() {
@@ -462,9 +469,8 @@ function renderBoard(hints) {
           glyph.append(shape);
         } else {
           glyph = document.createElement('span');
-          const letters = $('piece-style').value === 'letters';
-          glyph.className = `piece ${color}${letters ? ' piece-letter' : ''}`;
-          glyph.textContent = letters ? piece.type.toUpperCase() : pieces[piece.color][piece.type];
+          glyph.className = `piece ${color}`;
+          glyph.textContent = pieces[piece.color][piece.type];
         }
         glyph.setAttribute('aria-hidden', 'true');
         button.append(glyph);

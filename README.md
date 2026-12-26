@@ -8,7 +8,7 @@ A small, phone-first, offline chess opening trainer. Open the menu to choose a m
 
 Use the flip button to view the board from either side in all modes. During catalog play, the computer picks a catalogued move without evaluating its strength. The optional engine uses a shallow material and positioning evaluation; it is a basic opponent, not a full-strength chess engine. Hints show catalogued moves and are unavailable once engine play starts.
 
-Open **Menu → Board appearance** to choose a board color and classic, modern, or letter pieces. Appearance is saved on this device and works offline.
+Open **Menu → Board appearance** to choose a board color and classic or modern pieces. Appearance is saved on this device and works offline.
 
 ### Challenge scoring
 

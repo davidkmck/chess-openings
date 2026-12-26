@@ -16,7 +16,7 @@ async function load() {
   if (!frame.isConnected) document.body.append(frame);
   await loaded;
   const deadline = performance.now() + 10000;
-  while (!['data/positions.json', 'data/opening-frequencies.json'].every((path) =>
+  while (frame.contentDocument.querySelector('#hint-button').disabled || !['data/positions.json', 'data/opening-frequencies.json'].every((path) =>
     frame.contentWindow.performance.getEntriesByType('resource').some((entry) => entry.name.endsWith(path) && entry.responseEnd > 0)
   )) {
     if (performance.now() > deadline) throw new Error('Opening data did not finish loading');
@@ -57,11 +57,14 @@ try {
   app = await load();
   assert(app.querySelector('#board-theme').value === 'blue' && app.querySelector('#piece-style').value === 'modern', 'Appearance should survive reload');
   assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#k', 'Saved modern pieces should render after reload');
-  change('#piece-style', 'letters');
-  assert(app.querySelector('[data-square="e1"] .piece-letter').textContent === 'K', 'Letter pieces should identify their type');
-  assert(app.querySelector('[data-square="e8"] .piece-letter').textContent === 'K', 'Letter pieces should work for both sides');
   app.querySelector('#flip-button').click();
-  assert(app.querySelector('[data-square="e1"] .piece-letter').textContent === 'K', 'Flipping must retain piece appearance');
+  assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#k', 'Flipping must retain piece appearance');
+  localStorage.setItem(key, '{"theme":"wood","pieces":"letters"}');
+  app = await load();
+  assert(app.querySelector('#board-theme').value === 'wood' && app.querySelector('#piece-style').value === 'classic', 'Retired letter pieces should become classic without changing the board theme');
+  assert(JSON.parse(localStorage.getItem(key)).pieces === 'classic', 'The migrated piece selection should be saved');
+  assert(app.querySelector('[data-square="e1"] .piece').textContent === '♔', 'Migrated pieces should render as classic');
+  assert(!app.querySelector('#piece-style option[value="letters"]'), 'Letter pieces should not be offered');
   localStorage.setItem(key, '{"theme":"invalid","pieces":"modern"}');
   app = await load();
   assert(app.querySelector('#board-theme').value === 'sage' && app.querySelector('#piece-style').value === 'classic', 'Invalid saved settings should use defaults');
