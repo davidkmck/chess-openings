@@ -39,6 +39,7 @@ try {
   const kicker = () => app.querySelector('#status-kicker').textContent;
 
   click('#play-mode');
+  await waitFor(() => kicker() === 'YOUR BOARD', 'Opening frequencies did not load');
   assert(app.querySelector('#side-pill').textContent === 'PLAYING WHITE', 'White is the default side');
   move('c2', 'c3');
   assert(app.querySelector('#catalog-dialog').open && app.querySelector('#catalog-title').textContent === 'Opening line complete!', 'A catalogued endpoint should celebrate completion');
@@ -160,6 +161,10 @@ try {
   click('#play-mode');
   assert(app.querySelector('#side-pill').textContent === 'PLAYING BLACK', 'Entering play must retain the chosen orientation');
   await waitFor(() => plies() === '1 PLY', 'Computer should open when entering play with Black at the bottom');
+  frame.contentWindow.Math.random = () => 0.5;
+  click('#restart-button');
+  await waitFor(() => plies() === '1 PLY', 'Computer should open after restart');
+  assert(app.querySelector('[data-square="e4"]').getAttribute('aria-label') === 'e4, white pawn', 'Computer should favor the sampled common opening moves');
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}`;

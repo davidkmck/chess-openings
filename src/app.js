@@ -1,5 +1,6 @@
 import { Chess } from './vendor/chess.js';
 import { catalogMoves, identifyPosition } from './catalog-builder.js';
+import { chooseCatalogMove } from './opening-frequency.js';
 import { openings } from './openings.js';
 import { scorePractice, readProgress, recordPractice } from './scoring.js';
 import { variationsFor } from './variations.js';
@@ -12,6 +13,7 @@ const pieces = {
 };
 const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
 const storageKey = 'first-move-progress-v1';
+const appearanceKey = 'first-move-appearance-v1';
 let progress = {};
 let opening = openings[0];
 let mode = 'explore';
@@ -26,6 +28,8 @@ let timer;
 let installPrompt;
 let catalog = null;
 let catalogFailed = false;
+let frequencies = null;
+let frequenciesFailed = false;
 let recognition = [];
 let pendingPromotion = null;
 let turnTimes = [];
@@ -92,6 +96,38 @@ function saveProgress() {
   } catch (error) {
     console.error('Unable to save progress:', error);
     notice('Your progress could not be saved on this device.');
+  }
+}
+
+function loadAppearance() {
+  try {
+    const stored = localStorage.getItem(appearanceKey);
+    if (stored !== null) {
+      const saved = JSON.parse(stored);
+      const theme = $('board-theme');
+      const style = $('piece-style');
+      if (!saved || !Array.from(theme.options).some((option) => option.value === saved.theme)
+        || !Array.from(style.options).some((option) => option.value === saved.pieces)) {
+        throw new Error('Invalid appearance settings.');
+      }
+      theme.value = saved.theme;
+      style.value = saved.pieces;
+    }
+  } catch (error) {
+    console.error('Unable to read board appearance:', error);
+    notice('Saved board appearance is unavailable. Using the default appearance.');
+  }
+  $('board').dataset.theme = $('board-theme').value;
+}
+
+function updateAppearance() {
+  $('board').dataset.theme = $('board-theme').value;
+  render();
+  try {
+    localStorage.setItem(appearanceKey, JSON.stringify({ theme: $('board-theme').value, pieces: $('piece-style').value }));
+  } catch (error) {
+    console.error('Unable to save board appearance:', error);
+    notice('Board appearance could not be saved on this device.');
   }
 }
 
@@ -236,6 +272,7 @@ function syncPlayTurn() {
   clearTimeout(timer);
   stopEngine();
   if (!catalog) state = catalogFailed ? 'catalog-error' : 'loading';
+  else if (!frequencies && !frequenciesFailed) state = 'loading';
   else if (game.isGameOver()) state = 'gameover';
   else if (!engineMode && !catalogMoves(catalog, game).length) state = 'catalog-end';
   else if (game.turn() === playerColor()) state = 'turn';
@@ -249,7 +286,8 @@ function syncPlayTurn() {
         syncPlayTurn();
         return;
       }
-      const move = moves[Math.floor(Math.random() * moves.length)];
+      const history = game.history().join(' ') || 'start';
+      const move = chooseCatalogMove(moves, frequencies?.counts[history]);
       game.move({ from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) });
       selected = null;
       hinted = false;
@@ -412,9 +450,22 @@ function renderBoard(hints) {
       button.setAttribute('aria-label', `${square}${piece ? `, ${piece.color === 'w' ? 'white' : 'black'} ${pieceNames[piece.type]}` : ', empty'}`);
       button.setAttribute('aria-pressed', String(selected === square));
       if (piece) {
-        const glyph = document.createElement('span');
-        glyph.className = `piece ${piece.color === 'w' ? 'white-piece' : 'black-piece'}`;
-        glyph.textContent = pieces[piece.color][piece.type];
+        const color = piece.color === 'w' ? 'white-piece' : 'black-piece';
+        let glyph;
+        if ($('piece-style').value === 'modern') {
+          const namespace = 'http://www.w3.org/2000/svg';
+          glyph = document.createElementNS(namespace, 'svg');
+          glyph.setAttribute('class', `piece-vector ${color}`);
+          glyph.setAttribute('viewBox', '0 0 48 48');
+          const shape = document.createElementNS(namespace, 'use');
+          shape.setAttribute('href', `./icons/pieces.svg#${piece.type}`);
+          glyph.append(shape);
+        } else {
+          glyph = document.createElement('span');
+          const letters = $('piece-style').value === 'letters';
+          glyph.className = `piece ${color}${letters ? ' piece-letter' : ''}`;
+          glyph.textContent = letters ? piece.type.toUpperCase() : pieces[piece.color][piece.type];
+        }
         glyph.setAttribute('aria-hidden', 'true');
         button.append(glyph);
       }
@@ -543,6 +594,10 @@ function renderExplore(history) {
     $('status-message').textContent = catalogFailed
       ? (mode === 'play' ? 'Reconnect and reload to play against the catalog.' : 'Legal moves still work. Reconnect and reload to try again.')
       : 'Loading the offline opening catalog.';
+  } else if (mode === 'play' && state === 'loading') {
+    $('status-kicker').textContent = 'LOADING FREQUENCIES';
+    $('status-title').textContent = 'Getting ready.';
+    $('status-message').textContent = 'Loading offline opening frequencies.';
   } else if (!history.length) {
     $('status-kicker').textContent = 'YOUR BOARD';
     $('status-title').textContent = 'Make the first move.';
@@ -641,6 +696,8 @@ $('play-mode').addEventListener('click', () => {
   start('play', true);
   $('menu').querySelector('summary').focus({ preventScroll: true });
 });
+$('board-theme').addEventListener('change', updateAppearance);
+$('piece-style').addEventListener('change', updateAppearance);
 $('hint-button').addEventListener('click', () => {
   if (mode === 'challenge' && !hinted) hintedTurns++;
   hinted = mode === 'explore' ? !hinted : true;
@@ -728,7 +785,28 @@ window.addEventListener('appinstalled', () => {
   $('install-button').hidden = true;
 });
 
+loadAppearance();
 start('explore');
+fetch('./data/opening-frequencies.json')
+  .then((response) => {
+    if (!response.ok) throw new Error(`Opening frequencies request failed: ${response.status}`);
+    return response.json();
+  })
+  .then((data) => {
+    if (!data || !data.counts || typeof data.counts !== 'object' || Array.isArray(data.counts)
+      || Object.values(data.counts).some((counts) => !counts || typeof counts !== 'object' || Array.isArray(counts)
+        || Object.values(counts).some((count) => !Number.isSafeInteger(count) || count < 0 || count === Number.MAX_SAFE_INTEGER))) {
+      throw new Error('Invalid opening frequencies data.');
+    }
+    frequencies = data;
+    if (mode === 'play') syncPlayTurn();
+  })
+  .catch((error) => {
+    console.error('Unable to load opening frequencies:', error);
+    frequenciesFailed = true;
+    notice('Opening frequencies could not be loaded. Catalog moves will have equal odds.');
+    if (mode === 'play') syncPlayTurn();
+  });
 fetch('./data/positions.json')
   .then((response) => {
     if (!response.ok) throw new Error(`Catalog request failed: ${response.status}`);

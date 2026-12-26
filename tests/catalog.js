@@ -1,5 +1,6 @@
 import { Chess } from '../src/vendor/chess.js';
 import { buildCatalog, catalogMoves, identifyPosition, positionKey } from '../src/catalog-builder.js';
+import { chooseCatalogMove } from '../src/opening-frequency.js';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -10,6 +11,21 @@ try {
   if (!response.ok) throw new Error(`Catalog request failed: ${response.status}`);
   const catalog = await response.json();
   assert(Object.keys(catalog).length > 1000, 'Catalog should include a broad range of positions');
+  const frequencyResponse = await fetch('../data/opening-frequencies.json');
+  if (!frequencyResponse.ok) throw new Error(`Frequency request failed: ${frequencyResponse.status}`);
+  const frequencies = await frequencyResponse.json();
+  assert(frequencies.counts.start.e4 > frequencies.counts.start.d4, 'Sample should favor e4 over d4');
+  const choices = [{ san: 'e4' }, { san: 'd4' }, { san: 'a3' }];
+  const weights = { e4: 8, d4: 1 };
+  assert(chooseCatalogMove(choices, weights, () => 0.749).san === 'e4', 'Common moves should receive their share of the weighted range');
+  assert(chooseCatalogMove(choices, weights, () => 0.75).san === 'd4', 'A less common move should remain possible');
+  assert(chooseCatalogMove(choices, weights, () => 0.999).san === 'a3', 'A move absent from the sample should remain possible');
+  assert(chooseCatalogMove(choices, undefined, () => 0.5).san === 'd4', 'Missing position data should give equal odds');
+  const afterE4 = new Chess();
+  afterE4.move('e4');
+  const defenses = catalogMoves(catalog, afterE4);
+  assert(chooseCatalogMove(defenses, frequencies.counts.e4, () => 0.2).san === 'c5', 'Sampled Sicilian Defense should be selectable');
+  assert(chooseCatalogMove(defenses, frequencies.counts.e4, () => 0.8).san === 'e5', 'Sampled open-game response should be selectable');
 
   const italian = new Chess();
   for (const move of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']) italian.move(move);

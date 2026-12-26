@@ -12,9 +12,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .brand-accent { color: #8c9f61; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .menu { position: relative; z-index: 5; }
-.menu summary, .install-button { min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #fffefa; border: 1px solid #dce5d8; border-radius: 5px; color: #315940; font-weight: bold; font-size: 12px; list-style: none; }
-.menu summary::-webkit-details-marker { display: none; }
-.menu summary span { font-size: 17px; }
+.menu > summary, .install-button { min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #fffefa; border: 1px solid #dce5d8; border-radius: 5px; color: #315940; font-weight: bold; font-size: 12px; list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary span { font-size: 17px; }
 .menu-panel { position: absolute; top: calc(100% + 8px); right: 0; width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 90px); overflow-y: auto; background: #fffefa; border: 1px solid #dce5d8; border-radius: 7px; padding: 14px; box-shadow: 0 12px 30px #1f382c25; }
 .menu-label, .eyebrow, .side-pill, .board-topline, .board-bottomline, .coach-title, .status-kicker, .progress-caption, .move-heading { font-size: 9px; font-weight: 700; letter-spacing: 1.15px; }
 .menu-label { color: #91a078; margin: 4px 5px 10px; }
@@ -24,6 +24,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .mode-button strong, .mode-button small { display: block; }
 .mode-button strong { font: bold 15px Georgia, serif; }
 .mode-button small { margin-top: 4px; color: #839287; font-size: 10px; }
+.appearance { margin: 8px 0; padding: 0 10px 10px; border-bottom: 1px solid #e3eade; }
+.appearance summary { padding: 10px 0; color: #294a37; font-weight: bold; font-size: 12px; }
+.appearance label { display: block; margin: 8px 0 5px; color: #56715c; font-size: 12px; }
+.appearance select { width: 100%; min-height: 44px; padding: 0 8px; border: 1px solid #dce5d8; border-radius: 4px; background: #fffefa; color: #294a37; font: inherit; font-size: 16px; }
 .opening-list { display: grid; gap: 3px; margin: 4px 0 10px 34px; }
 .opening-card { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 9px; text-align: left; color: #56715c; background: transparent; border: 0; border-radius: 4px; font-size: 12px; }
 .opening-card:hover, .opening-card[aria-pressed="true"] { background: #eef4e9; color: #294a37; }
@@ -42,20 +46,29 @@ h1 { margin-bottom: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -1px; 
 .board-column { min-width: 0; }
 .board-topline, .board-bottomline { display: flex; justify-content: space-between; gap: 8px; color: #8d9f90; font-size: 9px; margin: 0 0 9px; }
 .board-bottomline { margin: 10px 0 0; color: #65806c; }
-.board { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 5px solid #e8eee1; border-radius: 3px; overflow: hidden; }
+.board { --square-light: #edf0df; --square-dark: #9fb594; --square-label: #819a76; --last-light: #e6e8b5; --last-dark: #b4bf86; position: relative; display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 5px solid #e8eee1; border-radius: 3px; overflow: hidden; }
+.board[data-theme="wood"] { --square-light: #f0dfc2; --square-dark: #b18463; --square-label: #80583e; --last-light: #efcf83; --last-dark: #bda052; }
+.board[data-theme="blue"] { --square-light: #dfebef; --square-dark: #7e9faf; --square-label: #557789; --last-light: #e3df9e; --last-dark: #a4af74; }
+.board[data-theme="slate"] { --square-light: #e5e7e9; --square-dark: #909aa7; --square-label: #5a6674; --last-light: #e7dda4; --last-dark: #b4a979; }
 .hint-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .hint-arrows line { stroke: #b25525; stroke-width: .12; stroke-linecap: round; opacity: .8; }
 .square { position: relative; min-width: 0; padding: 0; border: 0; display: grid; place-items: center; aspect-ratio: 1; touch-action: manipulation; }
-.square.light { background: #edf0df; color: #819a76; }
-.square.dark { background: #9fb594; color: #edf0df; }
-.square.last-move.light { background: #e6e8b5; }
-.square.last-move.dark { background: #b4bf86; }
+.square.light { background: var(--square-light); color: var(--square-label); }
+.square.dark { background: var(--square-dark); color: var(--square-light); }
+.square.last-move.light { background: var(--last-light); }
+.square.last-move.dark { background: var(--last-dark); }
 .square.selected, .square.hint-square { box-shadow: inset 0 0 0 4px #d1a459; }
 .square.legal-target::after { content: ''; position: absolute; width: 24%; aspect-ratio: 1; border-radius: 50%; background: #36583a70; pointer-events: none; }
 .square.legal-target.occupied::after { width: 80%; background: transparent; border: 4px solid #36583a80; }
 .piece { font-family: 'Segoe UI Symbol', 'Arial Unicode MS', serif; font-size: clamp(30px, 5vw, 65px); line-height: 1; user-select: none; }
 .white-piece { color: #fffdf5; -webkit-text-stroke: 1px #526454; text-shadow: 0 2px 1px #495b4960; }
 .black-piece { color: #263d30; text-shadow: 0 1px 1px #fff4; }
+.piece-vector { width: 80%; height: 80%; fill: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.piece-vector.white-piece { stroke: #526454; }
+.piece-vector.black-piece { stroke: #edf0df; }
+.piece-letter { width: 76%; aspect-ratio: 1; display: grid; place-items: center; border: 2px solid; border-radius: 50%; font: bold clamp(15px, 2.5vw, 29px)/1 Arial, sans-serif; text-shadow: none; -webkit-text-stroke: 0; }
+.piece-letter.white-piece { background: #fffdf5; color: #263d30; border-color: #526454; }
+.piece-letter.black-piece { background: #263d30; color: #fffdf5; border-color: #edf0df; }
 .coordinate { position: absolute; font: bold 9px/1 Arial, sans-serif; }
 .rank { top: 4px; left: 4px; }
 .file { bottom: 4px; right: 4px; }
@@ -119,6 +132,7 @@ dialog h2 { margin-bottom: 18px; font-size: 24px; }
   .board-column { width: min(100%, 560px); margin: auto; }
   .board { border-width: 4px; }
   .piece { font-size: clamp(28px, 9.5vw, 62px); }
+  .piece-letter { font-size: clamp(15px, 4.5vw, 27px); }
   .action-row { gap: 6px; }
   .primary-button, .secondary-button { min-width: 0; padding: 0 8px; }
   .icon-button { flex: 0 0 44px; }

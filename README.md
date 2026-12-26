@@ -4,9 +4,11 @@ A small, phone-first, offline chess opening trainer. Open the menu to choose a m
 
 - **Opening challenges:** practice two curated variations for each of 20 openings as White or Black. Choose between the supported moves as you play. Finishes and personal best scores are saved on this device. A star marks an opening once you complete every supported variation without a mistake; hints do not prevent mastery.
 - **Explore openings** (the default): move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Show hints to see arrows and notation for catalogued next moves, or undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
-- **Play openings:** play one side while the computer chooses among catalogued continuations. Flip the board to switch sides immediately; the player always controls the pieces at the bottom. Legal moves outside the catalog are allowed. When no catalogued continuation exists, restart, undo, or continue against the offline chess engine. The engine's search depth can be set to 1 or 2 plies (individual moves). Undo keeps the engine active until restart; undo takes back through your last move.
+- **Play openings:** play one side while the computer chooses among catalogued continuations. During the first three moves, it favors moves observed more often in a sample of Lichess games; later or unseen move sequences use equal odds. Every catalogued move remains possible. Flip the board to switch sides immediately; the player always controls the pieces at the bottom. Legal moves outside the catalog are allowed. When no catalogued continuation exists, restart, undo, or continue against the offline chess engine. The engine's search depth can be set to 1 or 2 plies (individual moves). Undo keeps the engine active until restart; undo takes back through your last move.
 
 Use the flip button to view the board from either side in all modes. During catalog play, the computer picks a catalogued move without evaluating its strength. The optional engine uses a shallow material and positioning evaluation; it is a basic opponent, not a full-strength chess engine. Hints show catalogued moves and are unavailable once engine play starts.
+
+Open **Menu → Board appearance** to choose a board color and classic, modern, or letter pieces. Appearance is saved on this device and works offline.
 
 ### Challenge scoring
 
@@ -42,6 +44,8 @@ Challenges follow curated variations rather than playing a full game. They do no
 
 The offline position catalog is generated from the [Lichess chess-openings dataset](https://github.com/lichess-org/chess-openings), revision `48a8c0e733facfdc9a3723fe882e51ec28014074`, released under CC0. The source TSV files are included in `data`. The generator is `src/catalog-builder.js`.
 
+The offline move frequencies are derived from the first 25,623 complete rated standard games in the first 8 MiB of the [November 2026 Lichess game export](https://database.lichess.org/standard/lichess_db_standard_rated_2026-11.pgn.zst), released under CC0. The sample covers approximately the first 19 minutes of the month, across its included time controls and ratings; it is not a comprehensive or current statistical survey. Frequencies are conditional on the exact move sequence, limited to six plies, and restricted to catalogued moves. One is added to each move's count so that moves absent from the sample remain possible. To regenerate, decompress the first 8 MiB of that export (SHA-256 `09d11099f1ae17e6bd62798cc7198f28454cc247153bd0b708bf237b634b1068`); a truncated-frame warning is expected. Run `.\tools\generate-opening-frequencies.ps1 -InputPath <sample.pgn> -OutputPath data\opening-frequencies.json`.
+
 Legal moves are provided by [chess.js 1.4.0](https://github.com/jhlywa/chess.js), distributed under the BSD 2-Clause license in `src/vendor/CHESS-JS-LICENSE`.
 
-To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/catalog.html`, `http://127.0.0.1:8000/tests/challenges.html`, `http://127.0.0.1:8000/tests/engine.html`, and `http://127.0.0.1:8000/tests/play.html`.
+To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/appearance.html`, `http://127.0.0.1:8000/tests/catalog.html`, `http://127.0.0.1:8000/tests/challenges.html`, `http://127.0.0.1:8000/tests/engine.html`, and `http://127.0.0.1:8000/tests/play.html`.

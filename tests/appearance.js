@@ -1,0 +1,77 @@
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const key = 'first-move-appearance-v1';
+const original = localStorage.getItem(key);
+const frame = document.createElement('iframe');
+frame.hidden = true;
+frame.title = 'Appearance test';
+async function load() {
+  const loaded = new Promise((resolve, reject) => {
+    frame.onload = resolve;
+    frame.onerror = reject;
+  });
+  frame.src = '../index.html';
+  if (!frame.isConnected) document.body.append(frame);
+  await loaded;
+  const deadline = performance.now() + 10000;
+  while (!['data/positions.json', 'data/opening-frequencies.json'].every((path) =>
+    frame.contentWindow.performance.getEntriesByType('resource').some((entry) => entry.name.endsWith(path) && entry.responseEnd > 0)
+  )) {
+    if (performance.now() > deadline) throw new Error('Opening data did not finish loading');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return frame.contentDocument;
+}
+
+try {
+  localStorage.removeItem(key);
+  let app = await load();
+  const change = (selector, value) => {
+    const select = app.querySelector(selector);
+    select.value = value;
+    select.dispatchEvent(new frame.contentWindow.Event('change', { bubbles: true }));
+  };
+  assert(app.querySelector('#board').dataset.theme === 'sage', 'The existing board theme should remain the default');
+  assert(app.querySelector('#piece-style').value === 'classic', 'The existing pieces should remain the default');
+  app.querySelector('[data-square="e2"]').click();
+  app.querySelector('[data-square="e4"]').click();
+  app.querySelector('#hint-button').click();
+  assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Catalog hints should be available');
+  const colors = new Set([frame.contentWindow.getComputedStyle(app.querySelector('.square.light')).backgroundColor]);
+  for (const theme of ['wood', 'blue', 'slate']) {
+    change('#board-theme', theme);
+    colors.add(frame.contentWindow.getComputedStyle(app.querySelector('.square.light')).backgroundColor);
+  }
+  assert(colors.size === 4, 'Each board theme should have a distinct color');
+  change('#board-theme', 'blue');
+  change('#piece-style', 'modern');
+  assert(app.querySelector('#board').dataset.theme === 'blue', 'Board color should change immediately');
+  assert(app.querySelector('#board-progress').textContent === '1 PLY', 'Changing appearance must not restart the game');
+  assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Changing appearance must preserve hints');
+  assert(app.querySelectorAll('.piece-vector use').length === 32, 'Modern pieces should render for both sides');
+  assert(app.querySelector('[data-square="e4"]').getAttribute('aria-label') === 'e4, white pawn', 'Piece labels should remain accessible');
+  const saved = JSON.parse(localStorage.getItem(key));
+  assert(saved.theme === 'blue' && saved.pieces === 'modern', 'Both appearance choices should be saved');
+  app = await load();
+  assert(app.querySelector('#board-theme').value === 'blue' && app.querySelector('#piece-style').value === 'modern', 'Appearance should survive reload');
+  assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#k', 'Saved modern pieces should render after reload');
+  change('#piece-style', 'letters');
+  assert(app.querySelector('[data-square="e1"] .piece-letter').textContent === 'K', 'Letter pieces should identify their type');
+  assert(app.querySelector('[data-square="e8"] .piece-letter').textContent === 'K', 'Letter pieces should work for both sides');
+  app.querySelector('#flip-button').click();
+  assert(app.querySelector('[data-square="e1"] .piece-letter').textContent === 'K', 'Flipping must retain piece appearance');
+  localStorage.setItem(key, '{"theme":"invalid","pieces":"modern"}');
+  app = await load();
+  assert(app.querySelector('#board-theme').value === 'sage' && app.querySelector('#piece-style').value === 'classic', 'Invalid saved settings should use defaults');
+  assert(!app.querySelector('#app-notice').hidden, 'Invalid saved settings should be reported');
+  document.querySelector('#result').textContent = 'PASS';
+} catch (error) {
+  document.querySelector('#result').textContent = `FAIL: ${error.message}`;
+  console.error(error);
+} finally {
+  frame.remove();
+  if (original === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, original);
+}
