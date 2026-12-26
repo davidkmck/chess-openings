@@ -1,5 +1,5 @@
 import { Chess } from '../src/vendor/chess.js';
-import { buildCatalog, identifyPosition, positionKey } from '../src/catalog-builder.js';
+import { buildCatalog, catalogMoves, identifyPosition, positionKey } from '../src/catalog-builder.js';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -26,16 +26,28 @@ try {
 
   const tiny = buildCatalog(['eco\tname\tpgn\nC20\tKing Pawn\t1. e4 e5']);
   const game = new Chess();
+  assert(catalogMoves(tiny, game).map((move) => move.san).join() === 'e4', 'Starting hints should contain catalogued moves only');
   game.move('e4');
   assert(identifyPosition(tiny, game).matched, 'A catalogued prefix should match');
+  assert(catalogMoves(tiny, game).map((move) => move.san).join() === 'e5', 'Hints should follow the current position');
   game.move('e5');
   const match = identifyPosition(tiny, game);
   assert(match.name?.name === 'King Pawn' && !match.hasNext, 'A named endpoint should be identified');
+  assert(catalogMoves(tiny, game).length === 0, 'Catalogued endpoints should have no next moves');
   game.move('Nf3');
   const departed = identifyPosition(tiny, game, match.name);
   assert(!departed.matched && departed.name?.name === 'King Pawn', 'A departure should retain the last identified name');
+  assert(catalogMoves(tiny, game).length === 0, 'Uncatalogued positions should have no hints');
   game.undo();
   assert(identifyPosition(tiny, game).matched, 'Undo should restore the catalogued position');
+
+  const transpositions = buildCatalog([
+    'eco\tname\tpgn\nD00\tFirst\t1. d4 d5 2. Nf3 Nf6 3. c4\nD00\tSecond\t1. Nf3 Nf6 2. d4 d5 3. e3'
+  ]);
+  const shared = new Chess();
+  for (const move of ['d4', 'd5', 'Nf3', 'Nf6']) shared.move(move);
+  const continuation = catalogMoves(transpositions, shared).map((move) => move.san).sort();
+  assert(continuation.join() === 'c4,e3', 'Hints should include continuations from transposed positions');
 
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {

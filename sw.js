@@ -1,4 +1,4 @@
-const CACHE = 'first-move-v3';
+const CACHE = 'first-move-v4';
 const ASSETS = [
   './', './index.html', './styles.css', './src/app.js', './src/openings.js',
   './src/catalog-builder.js', './src/vendor/chess.js', './data/positions.json',
@@ -17,7 +17,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
-  if (event.request.mode === 'navigate') {
+  const path = new URL(event.request.url).pathname;
+  const scopePath = new URL(self.registration.scope).pathname;
+  if (event.request.mode === 'navigate' && (path === scopePath || path === `${scopePath}index.html`)) {
     event.respondWith(caches.match('./index.html').then((response) => response || fetch(event.request)));
     return;
   }

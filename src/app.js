@@ -1,5 +1,5 @@
 import { Chess } from './vendor/chess.js';
-import { identifyPosition } from './catalog-builder.js';
+import { catalogMoves, identifyPosition } from './catalog-builder.js';
 import { openings } from './openings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,8 +12,9 @@ const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight',
 const storageKey = 'first-move-progress-v1';
 let progress = {};
 let opening = openings[0];
-let mode = 'challenge';
+let mode = 'explore';
 let game = new Chess();
+let flipped = false;
 let selected = null;
 let hinted = false;
 let mistakes = 0;
@@ -74,11 +75,12 @@ function renderMenu() {
   }
 }
 
-function start(nextMode) {
+function start(nextMode, preserveOrientation = false) {
   clearTimeout(timer);
   if ($('promotion-dialog').open) $('promotion-dialog').close();
   pendingPromotion = null;
   mode = nextMode;
+  if (!preserveOrientation) flipped = mode === 'challenge' && opening.color === 'b';
   game = new Chess();
   selected = null;
   hinted = false;
@@ -195,11 +197,10 @@ function selectSquare(square) {
   render();
 }
 
-function renderBoard() {
+function renderBoard(hints) {
   const board = $('board');
   const focusedSquare = board.contains(document.activeElement) ? document.activeElement.dataset.square : null;
   board.replaceChildren();
-  const flipped = mode === 'challenge' && opening.color === 'b';
   const ranks = flipped ? '12345678' : '87654321';
   const columns = flipped ? [...files].reverse().join('') : files;
   const history = game.history({ verbose: true });
@@ -213,7 +214,7 @@ function renderBoard() {
       button.type = 'button';
       button.dataset.square = square;
       const light = (files.indexOf(square[0]) + Number(square[1])) % 2 === 1;
-      button.className = `square ${light ? 'light' : 'dark'}${selected === square ? ' selected' : ''}${last && (last.from === square || last.to === square) ? ' last-move' : ''}${hinted && opening.moves[history.length]?.[0] === square ? ' hint-square' : ''}${legal.includes(square) ? ' legal-target' : ''}${piece ? ' occupied' : ''}`;
+      button.className = `square ${light ? 'light' : 'dark'}${selected === square ? ' selected' : ''}${last && (last.from === square || last.to === square) ? ' last-move' : ''}${mode === 'challenge' && hinted && opening.moves[history.length]?.[0] === square ? ' hint-square' : ''}${legal.includes(square) ? ' legal-target' : ''}${piece ? ' occupied' : ''}`;
       button.setAttribute('aria-label', `${square}${piece ? `, ${piece.color === 'w' ? 'white' : 'black'} ${pieceNames[piece.type]}` : ', empty'}`);
       button.setAttribute('aria-pressed', String(selected === square));
       if (piece) {
@@ -239,7 +240,65 @@ function renderBoard() {
       board.append(button);
     }
   }
+  if (hints.length) {
+    const namespace = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(namespace, 'svg');
+    svg.setAttribute('class', 'hint-arrows');
+    svg.setAttribute('viewBox', '0 0 8 8');
+    svg.setAttribute('aria-hidden', 'true');
+    const defs = document.createElementNS(namespace, 'defs');
+    const marker = document.createElementNS(namespace, 'marker');
+    marker.setAttribute('id', 'hint-arrowhead');
+    marker.setAttribute('viewBox', '0 0 10 10');
+    marker.setAttribute('refX', '9');
+    marker.setAttribute('refY', '5');
+    marker.setAttribute('markerWidth', '.32');
+    marker.setAttribute('markerHeight', '.32');
+    marker.setAttribute('markerUnits', 'userSpaceOnUse');
+    marker.setAttribute('orient', 'auto');
+    const arrowhead = document.createElementNS(namespace, 'path');
+    arrowhead.setAttribute('d', 'M 0 0 L 10 5 L 0 10 Z');
+    arrowhead.setAttribute('fill', '#b25525');
+    marker.append(arrowhead);
+    defs.append(marker);
+    svg.append(defs);
+    const drawn = new Set();
+    const distance = (move) => Math.hypot(
+      files.indexOf(move.to[0]) - files.indexOf(move.from[0]),
+      Number(move.to[1]) - Number(move.from[1])
+    );
+    for (const move of [...hints].sort((a, b) => distance(b) - distance(a))) {
+      const key = move.from + move.to;
+      if (drawn.has(key)) continue;
+      drawn.add(key);
+      const x1 = columns.indexOf(move.from[0]) + .5;
+      const y1 = ranks.indexOf(move.from[1]) + .5;
+      const x2 = columns.indexOf(move.to[0]) + .5;
+      const y2 = ranks.indexOf(move.to[1]) + .5;
+      const length = Math.hypot(x2 - x1, y2 - y1);
+      const dx = (x2 - x1) / length;
+      const dy = (y2 - y1) / length;
+      const line = document.createElementNS(namespace, 'line');
+      line.setAttribute('x1', x1 + dx * .25);
+      line.setAttribute('y1', y1 + dy * .25);
+      line.setAttribute('x2', x2 - dx * .2);
+      line.setAttribute('y2', y2 - dy * .2);
+      line.setAttribute('marker-end', 'url(#hint-arrowhead)');
+      line.dataset.from = move.from;
+      line.dataset.to = move.to;
+      svg.append(line);
+    }
+    board.append(svg);
+  }
   if (focusedSquare) board.querySelector(`[data-square="${focusedSquare}"]`).focus({ preventScroll: true });
+}
+
+function renderPlayers() {
+  const top = flipped ? 'w' : 'b';
+  const bottom = flipped ? 'b' : 'w';
+  const label = (color) => `${color === 'w' ? 'WHITE' : 'BLACK'}${mode === 'challenge' ? (color === opening.color ? ' / YOU' : ' / COMPUTER') : ''}`;
+  $('board-top-player').textContent = label(top);
+  $('board-bottom-player').textContent = label(bottom);
 }
 
 function renderChallenge(history) {
@@ -248,8 +307,6 @@ function renderChallenge(history) {
   $('training-category').textContent = 'OPENING CHALLENGE';
   $('opening-name').textContent = opening.name;
   $('side-pill').textContent = `PLAYING ${opening.color === 'w' ? 'WHITE' : 'BLACK'}`;
-  $('board-top-player').textContent = opening.color === 'w' ? 'BLACK / COMPUTER' : 'WHITE / COMPUTER';
-  $('board-bottom-player').textContent = opening.color === 'w' ? 'WHITE / YOU' : 'BLACK / YOU';
   $('board-progress').textContent = `${done} / ${ownMoves} MOVES`;
   $('coach-label').textContent = 'YOUR PRACTICE';
   $('move-count').textContent = `${done} / ${ownMoves}`;
@@ -272,8 +329,6 @@ function renderExplore(history) {
   $('training-category').textContent = 'EXPLORE OPENINGS';
   $('opening-name').textContent = 'Play both sides';
   $('side-pill').textContent = 'FREE PLAY';
-  $('board-top-player').textContent = 'BLACK';
-  $('board-bottom-player').textContent = 'WHITE';
   $('board-progress').textContent = `${history.length} ${history.length === 1 ? 'PLY' : 'PLIES'}`;
   $('coach-label').textContent = 'OPENING IDENTIFIER';
   $('move-count').textContent = '';
@@ -304,9 +359,22 @@ function renderExplore(history) {
 }
 
 function render() {
-  renderBoard();
+  const hints = mode === 'explore' && hinted && catalog ? catalogMoves(catalog, game) : [];
+  renderBoard(hints);
+  renderPlayers();
   const history = game.history();
-  $('hint-button').hidden = mode !== 'challenge';
+  $('hint-button').textContent = mode === 'explore' ? (hinted ? '✦  Hide hints' : '✦  Show hints') : '✦  Show a hint';
+  if (mode === 'explore') {
+    $('hint-button').setAttribute('aria-pressed', String(hinted));
+    $('hint-button').disabled = !catalog;
+  } else {
+    $('hint-button').removeAttribute('aria-pressed');
+  }
+  $('flip-button').setAttribute('aria-pressed', String(flipped));
+  $('hint-message').hidden = mode !== 'explore' || !hinted;
+  $('hint-message').textContent = hints.length
+    ? `Catalogued moves: ${hints.map((move) => move.san).join(', ')}.`
+    : 'No catalogued next moves from this position.';
   $('undo-button').hidden = mode !== 'explore';
   $('challenge-progress').hidden = mode !== 'challenge';
   $('turn-label').textContent = `${game.turn() === 'w' ? 'WHITE' : 'BLACK'} TO MOVE`;
@@ -339,18 +407,23 @@ $('explore-mode').addEventListener('click', () => {
   $('menu').querySelector('summary').focus({ preventScroll: true });
 });
 $('hint-button').addEventListener('click', () => {
-  hinted = true;
-  state = 'turn';
+  hinted = mode === 'explore' ? !hinted : true;
+  if (mode === 'challenge') state = 'turn';
   render();
 });
 $('undo-button').addEventListener('click', () => {
   if (!game.undo()) return;
   recognition.pop();
   selected = null;
+  hinted = false;
   state = 'turn';
   render();
 });
-$('restart-button').addEventListener('click', () => start(mode));
+$('flip-button').addEventListener('click', () => {
+  flipped = !flipped;
+  render();
+});
+$('restart-button').addEventListener('click', () => start(mode, true));
 document.querySelectorAll('[data-promotion]').forEach((button) => {
   button.addEventListener('click', () => {
     const move = pendingPromotion;
@@ -389,7 +462,7 @@ window.addEventListener('appinstalled', () => {
   $('install-button').hidden = true;
 });
 
-start('challenge');
+start('explore');
 fetch('./data/positions.json')
   .then((response) => {
     if (!response.ok) throw new Error(`Catalog request failed: ${response.status}`);

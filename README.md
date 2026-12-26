@@ -3,7 +3,9 @@
 A small, phone-first, offline chess opening trainer. Open the menu to choose a mode:
 
 - **Opening challenges:** practice one of four fixed lines as White or Black. Hints explain the next move and completed lines are saved on this device.
-- **Explore openings:** move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
+- **Explore openings** (the default): move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Show hints to see arrows and notation for catalogued next moves, or undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
+
+Use the flip button to view the board from either side in both modes.
 
 ## Run locally
 

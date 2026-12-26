@@ -39,7 +39,9 @@ h1 { margin-bottom: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -1px; 
 .board-column { min-width: 0; }
 .board-topline, .board-bottomline { display: flex; justify-content: space-between; gap: 8px; color: #8d9f90; font-size: 9px; margin: 0 0 9px; }
 .board-bottomline { margin: 10px 0 0; color: #65806c; }
-.board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 5px solid #e8eee1; border-radius: 3px; overflow: hidden; }
+.board { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 5px solid #e8eee1; border-radius: 3px; overflow: hidden; }
+.hint-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hint-arrows line { stroke: #b25525; stroke-width: .12; stroke-linecap: round; opacity: .8; }
 .square { position: relative; min-width: 0; padding: 0; border: 0; display: grid; place-items: center; aspect-ratio: 1; touch-action: manipulation; }
 .square.light { background: #edf0df; color: #819a76; }
 .square.dark { background: #9fb594; color: #edf0df; }
@@ -62,6 +64,7 @@ button:disabled { opacity: .5; cursor: default; }
 .secondary-button { background: #fffefa; border: 1px solid #dce5d8; color: #55725c; }
 #undo-button { flex: 1; }
 .icon-button { min-width: 48px; font-size: 22px; }
+.hint-message { margin: 10px 0 0; color: #647d67; font-size: 11px; line-height: 1.5; }
 .coach { padding-top: 19px; min-width: 0; }
 .coach-card { border: 1px solid #e3eade; border-radius: 5px; background: #fffefa; overflow: hidden; }
 .coach-title { display: flex; align-items: center; gap: 8px; padding: 12px 15px; background: #f0f5eb; color: #809679; }
@@ -99,6 +102,9 @@ dialog h2 { margin-bottom: 18px; font-size: 24px; }
   .board-column { width: min(100%, 560px); margin: auto; }
   .board { border-width: 4px; }
   .piece { font-size: clamp(28px, 9.5vw, 62px); }
+  .action-row { gap: 6px; }
+  .primary-button, .secondary-button { min-width: 0; padding: 0 8px; }
+  .icon-button { flex: 0 0 44px; }
   .coach { padding-top: 0; }
   .coach-content { padding: 16px; }
   .coach h2 { font-size: 21px; }

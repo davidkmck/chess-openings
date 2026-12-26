@@ -24,8 +24,7 @@ export function buildCatalog(volumes) {
   const game = new Chess();
   function visit(node, depth) {
     const key = positionKey(game);
-    const entry = index[key] || { names: [], hasNext: false };
-    entry.hasNext ||= node.children.size > 0;
+    const entry = index[key] || { names: [], next: [] };
     for (const name of node.names) {
       if (!entry.names.some((existing) => existing.name === name.name)) {
         entry.names.push({ ...name, depth });
@@ -33,11 +32,14 @@ export function buildCatalog(volumes) {
     }
     index[key] = entry;
     for (const [san, child] of node.children) {
+      let move;
       try {
-        game.move(san);
+        move = game.move(san);
       } catch (error) {
         throw new Error(`Invalid catalog move ${san} after ${game.history().join(' ')}: ${error.message}`);
       }
+      const uci = move.from + move.to + (move.promotion || '');
+      if (!entry.next.includes(uci)) entry.next.push(uci);
       visit(child, depth + 1);
       game.undo();
     }
@@ -53,5 +55,14 @@ export function buildCatalog(volumes) {
 export function identifyPosition(index, game, previousName = null) {
   const entry = index[positionKey(game)];
   if (!entry) return { matched: false, name: previousName, hasNext: false };
-  return { matched: true, name: entry.names[0] || previousName, hasNext: entry.hasNext };
+  return { matched: true, name: entry.names[0] || previousName, hasNext: entry.next.length > 0 };
+}
+
+export function catalogMoves(index, game) {
+  const entry = index[positionKey(game)];
+  if (!entry) return [];
+  const next = new Set(entry.next);
+  return game.moves({ verbose: true }).filter((move) =>
+    next.has(move.from + move.to + (move.promotion || ''))
+  );
 }
