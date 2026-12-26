@@ -1,7 +1,7 @@
 {
   "id": "/chess-openings/",
-  "name": "First Move — Chess Opening Practice",
-  "short_name": "First Move",
+  "name": "PrimeMover",
+  "short_name": "PrimeMover",
   "description": "Practice chess openings, one move at a time.",
   "start_url": "/chess-openings/",
   "scope": "/chess-openings/",

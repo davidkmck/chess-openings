@@ -35,7 +35,9 @@ try {
     }
   }
   assert(scorePractice([0, 0], 0, 0) === 1000, 'Immediate perfect moves earn 1000');
-  assert(scorePractice([15000, 30000], 1, 1) === 675, 'Speed, retry and hint scoring');
+  assert(scorePractice([0], 0, 1) === 988, 'One hinted turn costs 12.5 points before rounding');
+  assert(scorePractice([0, 0], 0, 2) === 975, 'Hint penalties add up before rounding');
+  assert(scorePractice([15000, 30000], 1, 1) === 713, 'Speed, retry and hint scoring');
   assert(scorePractice([60000], 20, 0) === 0, 'Scores cannot go below zero');
   const ids = ['main', 'alternative'];
   assert(readProgress(4, ids).finishes === 4 && readProgress(4, ids).bestScore === null, 'Legacy finishes are retained');

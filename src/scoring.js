@@ -1,6 +1,6 @@
 export function scorePractice(turnTimes, retries, hintedTurns) {
   const speed = turnTimes.reduce((sum, ms) => sum + Math.max(0, 1 - ms / 30000), 0) / turnTimes.length;
-  return Math.round(Math.max(0, 700 + 300 * speed - 50 * retries - 50 * hintedTurns));
+  return Math.round(Math.max(0, 700 + 300 * speed - 50 * retries - 12.5 * hintedTurns));
 }
 
 export function readProgress(value, variationIds, legacyMain = true) {

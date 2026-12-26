@@ -14,7 +14,7 @@ $types = @{
 }
 
 $listener.Start()
-Write-Host "First Move is running at http://127.0.0.1:$Port/ (Ctrl+C to stop)"
+Write-Host "PrimeMover is running at http://127.0.0.1:$Port/ (Ctrl+C to stop)"
 try {
     while ($listener.IsListening) {
         $context = $listener.GetContext()
