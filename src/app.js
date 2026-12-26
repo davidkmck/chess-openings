@@ -33,6 +33,8 @@ let turnElapsed = 0;
 let turnStarted = null;
 let hintedTurns = 0;
 let matchingVariations = [];
+let engineMode = false;
+let engineWorker = null;
 
 function variationIds(item) {
   return variationsFor(item).map((variation) => variation.id);
@@ -128,6 +130,9 @@ function renderMenu() {
 
 function start(nextMode, preserveOrientation = false) {
   clearTimeout(timer);
+  stopEngine();
+  engineMode = false;
+  if ($('catalog-dialog').open) $('catalog-dialog').close();
   if ($('completion-dialog').open) $('completion-dialog').close();
   if ($('promotion-dialog').open) $('promotion-dialog').close();
   pendingPromotion = null;
@@ -159,15 +164,85 @@ function playerColor() {
   return flipped ? 'b' : 'w';
 }
 
+function stopEngine() {
+  if (engineWorker) {
+    engineWorker.terminate();
+    engineWorker = null;
+  }
+}
+
+function engineFailure(error) {
+  stopEngine();
+  console.error('Unable to play the engine move:', error);
+  notice('The chess engine could not make a move. Retry, undo, or restart.');
+  state = 'engine-error';
+  render();
+}
+
+function scheduleEngine() {
+  let worker;
+  try {
+    worker = new Worker(new URL('./engine-worker.js', import.meta.url), { type: 'module' });
+  } catch (error) {
+    engineFailure(error);
+    return;
+  }
+  engineWorker = worker;
+  worker.addEventListener('message', (event) => {
+    if (engineWorker !== worker || mode !== 'play' || !engineMode || state !== 'opponent' || game.turn() === playerColor()) return;
+    if (event.data.error || !event.data.move) {
+      engineFailure(new Error(event.data.error || 'No engine move was returned.'));
+      return;
+    }
+    stopEngine();
+    try {
+      game.move(event.data.move);
+    } catch (error) {
+      engineFailure(error);
+      return;
+    }
+    selected = null;
+    hinted = false;
+    updateRecognition();
+    syncPlayTurn();
+  });
+  worker.addEventListener('error', (event) => {
+    if (engineWorker !== worker) return;
+    event.preventDefault();
+    engineFailure(new Error(event.message || 'Engine worker failed.'));
+  });
+  worker.addEventListener('messageerror', () => {
+    if (engineWorker === worker) engineFailure(new Error('Engine response could not be read.'));
+  });
+  try {
+    worker.postMessage({ history: game.history(), depth: Number($('engine-depth').value) });
+  } catch (error) {
+    engineFailure(error);
+  }
+}
+
+function showCatalogDialog() {
+  const match = recognition[recognition.length - 1];
+  $('catalog-kicker').textContent = match?.matched ? 'CATALOGUED LINE COMPLETE' : 'OUTSIDE THE CATALOG';
+  $('catalog-title').textContent = match?.matched ? 'Opening line complete!' : 'Beyond the catalog';
+  $('catalog-description').textContent = match?.matched
+    ? `${match.name ? `${match.name.name}: ` : ''}there are no more catalogued moves here. Continue against a basic chess engine or restart.`
+    : `${match?.name ? `Last identified: ${match.name.name}. ` : ''}This position is not in the catalog; that does not mean your move was bad. Continue against a basic chess engine or restart.`;
+  $('catalog-undo').disabled = $('undo-button').disabled;
+  if (!$('catalog-dialog').open) $('catalog-dialog').showModal();
+}
+
 function syncPlayTurn() {
   clearTimeout(timer);
+  stopEngine();
   if (!catalog) state = catalogFailed ? 'catalog-error' : 'loading';
   else if (game.isGameOver()) state = 'gameover';
-  else if (!catalogMoves(catalog, game).length) state = 'catalog-end';
+  else if (!engineMode && !catalogMoves(catalog, game).length) state = 'catalog-end';
   else if (game.turn() === playerColor()) state = 'turn';
   else {
     state = 'opponent';
-    timer = setTimeout(() => {
+    if (engineMode) scheduleEngine();
+    else timer = setTimeout(() => {
       if (mode !== 'play' || state !== 'opponent' || game.turn() === playerColor()) return;
       const moves = catalogMoves(catalog, game);
       if (!moves.length) {
@@ -183,6 +258,8 @@ function syncPlayTurn() {
     }, 450);
   }
   render();
+  if (state === 'catalog-end') showCatalogDialog();
+  else if ($('catalog-dialog').open) $('catalog-dialog').close();
 }
 
 function scheduleOpponent() {
@@ -485,13 +562,22 @@ function renderExplore(history) {
   if (game.isCheckmate()) $('status-message').textContent += ' Checkmate.';
   else if (game.isDraw()) $('status-message').textContent += ' The game is drawn.';
   else if (game.isCheck()) $('status-message').textContent += ' Check.';
-  if (mode === 'play' && state === 'opponent') {
+  if (mode === 'play' && engineMode && state !== 'gameover' && state !== 'engine-error') {
+    $('status-kicker').textContent = state === 'opponent' ? 'COMPUTER’S TURN' : 'ENGINE PLAY';
+    $('status-title').textContent = state === 'opponent' ? 'Computer is thinking.' : 'Continue playing.';
+    $('status-message').textContent = `${match?.name ? `Last identified: ${match.name.name}. ` : ''}${state === 'illegal' ? 'That move isn’t legal. ' : ''}Playing the basic engine.`;
+    if (game.isCheck()) $('status-message').textContent += ' Check.';
+  } else if (mode === 'play' && state === 'engine-error') {
+    $('status-kicker').textContent = 'ENGINE UNAVAILABLE';
+    $('status-title').textContent = 'Unable to continue.';
+    $('status-message').textContent = 'Retry the computer move, undo, or restart.';
+  } else if (mode === 'play' && state === 'opponent') {
     $('status-kicker').textContent = 'COMPUTER’S TURN';
     $('status-message').textContent += ' The computer is choosing a catalogued move.';
   } else if (mode === 'play' && state === 'catalog-end') {
     $('status-kicker').textContent = 'PLAY STOPPED';
     $('status-title').textContent = match?.matched ? 'End of catalogued line.' : 'Outside the catalog.';
-    $('status-message').textContent = `${match?.name ? `Last identified: ${match.name.name}. ` : ''}No catalogued continuation is available. Undo your last move or restart.`;
+    $('status-message').textContent = `${match?.name ? `Last identified: ${match.name.name}. ` : ''}No catalogued continuation is available. Continue with the engine, undo, or restart.`;
   } else if (mode === 'play' && state === 'gameover') {
     $('status-kicker').textContent = 'GAME OVER';
     $('status-title').textContent = game.isCheckmate() ? 'Checkmate.' : 'Game drawn.';
@@ -507,7 +593,7 @@ function render() {
   $('hint-button').textContent = mode !== 'challenge' ? (hinted ? '✦  Hide hints' : '✦  Show hints') : '✦  Show a hint';
   if (mode !== 'challenge') {
     $('hint-button').setAttribute('aria-pressed', String(hinted));
-    $('hint-button').disabled = !catalog || (mode === 'play' && state !== 'turn' && state !== 'illegal');
+    $('hint-button').disabled = !catalog || (mode === 'play' && (engineMode || (state !== 'turn' && state !== 'illegal')));
   } else {
     $('hint-button').removeAttribute('aria-pressed');
   }
@@ -519,6 +605,9 @@ function render() {
   $('undo-button').hidden = mode === 'challenge';
   $('challenge-progress').hidden = mode !== 'challenge';
   $('best-score').hidden = mode !== 'challenge';
+  $('catalog-options').hidden = mode !== 'play' || state !== 'catalog-end';
+  $('engine-settings').hidden = mode !== 'play' || !engineMode;
+  $('engine-retry').hidden = mode !== 'play' || state !== 'engine-error';
   $('turn-label').textContent = `${game.turn() === 'w' ? 'WHITE' : 'BLACK'} TO MOVE`;
   if (mode === 'challenge') renderChallenge(history);
   else renderExplore(history);
@@ -560,6 +649,7 @@ $('hint-button').addEventListener('click', () => {
 });
 $('undo-button').addEventListener('click', () => {
   clearTimeout(timer);
+  stopEngine();
   let undone;
   do {
     undone = game.undo();
@@ -583,6 +673,21 @@ $('flip-button').addEventListener('click', () => {
   } else render();
 });
 $('restart-button').addEventListener('click', () => start(mode, true));
+$('catalog-options').addEventListener('click', showCatalogDialog);
+$('catalog-restart').addEventListener('click', () => start('play', true));
+$('catalog-undo').addEventListener('click', () => $('undo-button').click());
+$('catalog-dismiss').addEventListener('click', () => $('catalog-dialog').close());
+$('catalog-continue').addEventListener('click', () => {
+  engineMode = true;
+  hinted = false;
+  $('engine-depth').value = $('catalog-depth').value;
+  syncPlayTurn();
+});
+$('engine-depth').addEventListener('change', () => {
+  $('catalog-depth').value = $('engine-depth').value;
+  if (mode === 'play' && engineMode && state === 'opponent') syncPlayTurn();
+});
+$('engine-retry').addEventListener('click', syncPlayTurn);
 $('completion-replay').addEventListener('click', () => start('challenge', true));
 $('completion-dismiss').addEventListener('click', () => $('completion-dialog').close());
 document.querySelectorAll('[data-promotion]').forEach((button) => {

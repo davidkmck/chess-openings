@@ -82,6 +82,9 @@ button:disabled { opacity: .5; cursor: default; }
 #progress-fill { width: 0; height: 100%; background: #a2bb80; transition: width .2s; }
 .progress-caption { display: flex; justify-content: space-between; color: #9daa9d; font-size: 8px; margin-top: 9px; }
 .variation-progress { color: #7c8e80; font-size: 11px; line-height: 1.5; margin: 10px 0 0; }
+.catalog-action { margin-top: 12px; }
+.engine-settings { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 16px; color: #647d67; font-size: 12px; }
+.engine-settings select { min-height: 40px; padding: 0 8px; border: 1px solid #dce5d8; border-radius: 4px; background: #fffefa; color: #294a37; font: inherit; font-size: 16px; }
 .move-section { margin-top: 24px; }
 .move-heading { display: flex; justify-content: space-between; color: #96a598; padding-bottom: 11px; border-bottom: 1px solid #dfe7dd; }
 .move-history { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }

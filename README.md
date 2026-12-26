@@ -4,9 +4,9 @@ A small, phone-first, offline chess opening trainer. Open the menu to choose a m
 
 - **Opening challenges:** practice two curated variations for each of 20 openings as White or Black. Choose between the supported moves as you play. Finishes and personal best scores are saved on this device. A star marks an opening once you complete every supported variation without a mistake; hints do not prevent mastery.
 - **Explore openings** (the default): move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Show hints to see arrows and notation for catalogued next moves, or undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
-- **Play openings:** play one side while the computer chooses among catalogued continuations. Flip the board to switch sides immediately; the player always controls the pieces at the bottom. Legal moves outside the catalog are allowed, but play stops when there is no catalogued continuation. Undo takes back through your last move, or restart to begin again.
+- **Play openings:** play one side while the computer chooses among catalogued continuations. Flip the board to switch sides immediately; the player always controls the pieces at the bottom. Legal moves outside the catalog are allowed. When no catalogued continuation exists, restart, undo, or continue against the offline chess engine. The engine's search depth can be set to 1 or 2 plies (individual moves). Undo keeps the engine active until restart; undo takes back through your last move.
 
-Use the flip button to view the board from either side in all modes. Play openings is catalog-driven, not a chess engine, and does not evaluate move strength.
+Use the flip button to view the board from either side in all modes. During catalog play, the computer picks a catalogued move without evaluating its strength. The optional engine uses a shallow material and positioning evaluation; it is a basic opponent, not a full-strength chess engine. Hints show catalogued moves and are unavailable once engine play starts.
 
 ### Challenge scoring
 
@@ -44,4 +44,4 @@ The offline position catalog is generated from the [Lichess chess-openings datas
 
 Legal moves are provided by [chess.js 1.4.0](https://github.com/jhlywa/chess.js), distributed under the BSD 2-Clause license in `src/vendor/CHESS-JS-LICENSE`.
 
-To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/catalog.html`, `http://127.0.0.1:8000/tests/challenges.html`, and `http://127.0.0.1:8000/tests/play.html`.
+To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/catalog.html`, `http://127.0.0.1:8000/tests/challenges.html`, `http://127.0.0.1:8000/tests/engine.html`, and `http://127.0.0.1:8000/tests/play.html`.

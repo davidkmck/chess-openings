@@ -55,6 +55,12 @@
                 <p class="status-kicker" id="status-kicker"></p>
                 <h2 id="status-title"></h2>
                 <p id="status-message"></p>
+                <button id="catalog-options" class="secondary-button catalog-action" type="button" hidden>Continue or restart</button>
+                <button id="engine-retry" class="secondary-button catalog-action" type="button" hidden>Retry computer move</button>
+                <div id="engine-settings" class="engine-settings" hidden>
+                  <label for="engine-depth">Computer depth</label>
+                  <select id="engine-depth"><option value="1">1 ply</option><option value="2" selected>2 plies</option></select>
+                </div>
                 <div id="challenge-progress"><div class="progress-track"><div id="progress-fill"></div></div><div class="progress-caption"><span>LINE PROGRESS</span><span id="progress-label"></span></div><p id="variation-progress" class="variation-progress"></p></div>
               </div>
             </div>
@@ -88,6 +94,22 @@
         <button id="completion-replay" class="primary-button" type="button">Practice again</button>
         <button id="completion-dismiss" class="secondary-button" type="button">Done</button>
       </div>
+    </dialog>
+    <dialog id="catalog-dialog" class="completion-dialog" aria-labelledby="catalog-title" aria-describedby="catalog-description">
+      <div class="celebration-mark" aria-hidden="true">✦</div>
+      <p class="status-kicker" id="catalog-kicker"></p>
+      <h2 id="catalog-title"></h2>
+      <p id="catalog-description"></p>
+      <div class="engine-settings">
+        <label for="catalog-depth">Computer depth</label>
+        <select id="catalog-depth"><option value="1">1 ply</option><option value="2" selected>2 plies</option></select>
+      </div>
+      <div class="completion-actions">
+        <button id="catalog-continue" class="primary-button" type="button">Continue playing</button>
+        <button id="catalog-restart" class="secondary-button" type="button">Restart</button>
+      </div>
+      <button id="catalog-undo" class="cancel-button" type="button">Undo last move</button>
+      <button id="catalog-dismiss" class="cancel-button" type="button">Close</button>
     </dialog>
     <script type="module" src="./src/app.js"></script>
   </body>

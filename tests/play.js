@@ -1,5 +1,5 @@
 import { Chess } from '../src/vendor/chess.js';
-import { catalogMoves } from '../src/catalog-builder.js';
+import { catalogMoves, identifyPosition } from '../src/catalog-builder.js';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -40,6 +40,14 @@ try {
 
   click('#play-mode');
   assert(app.querySelector('#side-pill').textContent === 'PLAYING WHITE', 'White is the default side');
+  move('c2', 'c3');
+  assert(app.querySelector('#catalog-dialog').open && app.querySelector('#catalog-title').textContent === 'Opening line complete!', 'A catalogued endpoint should celebrate completion');
+  click('#catalog-dismiss');
+  assert(!app.querySelector('#catalog-dialog').open && !app.querySelector('#catalog-options').hidden, 'Closing the dialog should leave its choices available');
+  click('#catalog-options');
+  assert(app.querySelector('#catalog-dialog').open, 'Catalog choices should reopen');
+  click('#catalog-restart');
+  assert(plies() === '0 PLIES' && !app.querySelector('#catalog-dialog').open, 'Dialog restart should begin a new catalog game');
   click('#hint-button');
   assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Hints should show catalogued choices');
   move('e2', 'e4');
@@ -52,16 +60,75 @@ try {
 
   const departure = game.moves({ verbose: true }).find((candidate) => {
     game.move({ from: candidate.from, to: candidate.to, ...(candidate.promotion ? { promotion: candidate.promotion } : {}) });
-    const unavailable = !game.isGameOver() && catalogMoves(catalog, game).length === 0;
+    const unavailable = !game.isGameOver() && !identifyPosition(catalog, game).matched;
     game.undo();
     return unavailable;
   });
   assert(departure, 'Expected a legal move outside the catalog');
   move(departure.from, departure.to);
   assert(kicker() === 'PLAY STOPPED', 'An uncatalogued continuation should stop play');
+  assert(app.querySelector('#catalog-dialog').open, 'Catalog end should show the choices dialog');
+  assert(app.querySelector('#catalog-title').textContent === 'Beyond the catalog', 'An uncatalogued move must not be described as a completed line');
   assert(!app.querySelector('#undo-button').disabled, 'Undo must remain available');
-  click('#undo-button');
+  click('#catalog-undo');
   assert(plies() === '2 PLIES', 'Undo should restore the player’s previous decision');
+  assert(!app.querySelector('#catalog-dialog').open, 'Undo should close the dialog');
+  move(departure.from, departure.to);
+  app.querySelector('#catalog-depth').value = '1';
+  click('#catalog-continue');
+  await waitFor(() => plies() === '4 PLIES', 'Engine did not reply');
+  assert(!app.querySelector('#engine-settings').hidden, 'Engine settings should be available');
+  assert(app.querySelector('#engine-depth').value === '1', 'Selected depth should carry into engine play');
+  app.querySelector('#engine-depth').value = '2';
+  app.querySelector('#engine-depth').dispatchEvent(new Event('change'));
+  click('#undo-button');
+  assert(plies() === '2 PLIES' && kicker() === 'ENGINE PLAY', 'Undo should keep engine play active');
+  assert(app.querySelector('#hint-button').disabled, 'Catalog hints should be disabled in engine play');
+  move(departure.from, departure.to);
+  await waitFor(() => plies() === '4 PLIES', 'Engine did not reply at depth 2');
+  click('#undo-button');
+  assert(plies() === '2 PLIES', 'Undo should work after a depth 2 engine reply');
+  click('#restart-button');
+  assert(plies() === '0 PLIES' && app.querySelector('#engine-settings').hidden, 'Restart should return to catalog play');
+  move('e2', 'e4');
+  await waitFor(() => plies() === '2 PLIES', 'Computer did not reply after restart');
+  move(departure.from, departure.to);
+  const NativeWorker = frame.contentWindow.Worker;
+  frame.contentWindow.Worker = class {
+    constructor() { throw new Error('Test worker failure'); }
+  };
+  click('#catalog-continue');
+  assert(kicker() === 'ENGINE UNAVAILABLE' && !app.querySelector('#engine-retry').hidden, 'Engine failure should be visible and retryable');
+  frame.contentWindow.Worker = NativeWorker;
+  click('#engine-retry');
+  await waitFor(() => plies() === '4 PLIES', 'Retry should recover from a worker failure');
+  click('#undo-button');
+  click('#restart-button');
+  move('e2', 'e4');
+  await waitFor(() => plies() === '2 PLIES', 'Catalog should work after engine failure and restart');
+  move(departure.from, departure.to);
+  let heldWorker;
+  class HeldWorker {
+    constructor() {
+      heldWorker = this;
+      this.listeners = {};
+      this.terminated = false;
+    }
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+    postMessage() {}
+    terminate() { this.terminated = true; }
+  }
+  frame.contentWindow.Worker = HeldWorker;
+  click('#catalog-continue');
+  click('#flip-button');
+  assert(heldWorker.terminated, 'Switching sides must cancel the engine search');
+  heldWorker.listeners.message({ data: { move: { from: 'a7', to: 'a6' } } });
+  assert(plies() === '3 PLIES', 'A stale engine result must not play after switching sides');
+  frame.contentWindow.Worker = NativeWorker;
+  click('#restart-button');
+  await waitFor(() => plies() === '1 PLY', 'Restart should retain the selected Black side');
+  click('#flip-button');
+  await waitFor(() => plies() === '2 PLIES', 'Switching to White should let the computer play Black');
   click('#undo-button');
   assert(plies() === '0 PLIES', 'Undo should take back the player move and computer reply');
 
