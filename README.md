@@ -2,10 +2,14 @@
 
 A small, phone-first, offline chess opening trainer. Open the menu to choose a mode:
 
-- **Opening challenges:** practice one of four fixed lines as White or Black. Hints explain the next move and completed lines are saved on this device.
+- **Opening challenges:** practice 20 fixed lines as White or Black. Finishes and personal best scores are saved on this device. A star marks an opening once you complete it without a mistake; hints do not prevent mastery.
 - **Explore openings** (the default): move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Show hints to see arrows and notation for catalogued next moves, or undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
 
 Use the flip button to view the board from either side in both modes.
+
+### Challenge scoring
+
+Complete the line to earn 700 points plus up to 300 speed points. Each move earns full speed credit immediately, falling linearly to zero at 30 seconds; the score uses the average across your moves. Each incorrect attempt costs 50 points, and using a hint costs 50 points once per turn. Scores are rounded and cannot go below zero. Only your turns are timed; the clock pauses while the app is backgrounded or the computer moves.
 
 ## Run locally
 
@@ -37,4 +41,4 @@ The offline position catalog is generated from the [Lichess chess-openings datas
 
 Legal moves are provided by [chess.js 1.4.0](https://github.com/jhlywa/chess.js), distributed under the BSD 2-Clause license in `src/vendor/CHESS-JS-LICENSE`.
 
-To run the catalog checks, start the local server and visit `http://127.0.0.1:8000/tests/catalog.html`.
+To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/catalog.html` and `http://127.0.0.1:8000/tests/challenges.html`.

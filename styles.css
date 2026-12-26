@@ -28,6 +28,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .opening-card { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 9px; text-align: left; color: #56715c; background: transparent; border: 0; border-radius: 4px; font-size: 12px; }
 .opening-card:hover, .opening-card[aria-pressed="true"] { background: #eef4e9; color: #294a37; }
 .opening-card small { color: #96a894; font-size: 9px; white-space: nowrap; }
+.mastery-star { color: #a87519; }
 .workspace { padding-top: 26px; }
 .training-header { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .eyebrow { color: #91a078; margin: 0 0 6px; }
@@ -35,6 +36,8 @@ h1, h2, p { margin-top: 0; }
 h1, h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: normal; color: #273f32; }
 h1 { margin-bottom: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -1px; }
 .side-pill { flex-shrink: 0; color: #718b6a; background: #e8efe2; border-radius: 30px; padding: 9px 11px; font-size: 8px; }
+.header-scores { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+.best-score { color: #718b6a; font-size: 9px; font-weight: bold; letter-spacing: 1px; }
 .board-layout { display: grid; grid-template-columns: minmax(0, 620px) minmax(230px, 1fr); gap: clamp(24px, 4vw, 52px); align-items: start; }
 .board-column { min-width: 0; }
 .board-topline, .board-bottomline { display: flex; justify-content: space-between; gap: 8px; color: #8d9f90; font-size: 9px; margin: 0 0 9px; }
@@ -91,6 +94,16 @@ dialog h2 { margin-bottom: 18px; font-size: 24px; }
 .promotion-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .promotion-options button, .cancel-button { min-height: 44px; padding: 0 12px; border: 1px solid #dce5d8; border-radius: 4px; background: #edf3e6; color: #294a37; }
 .cancel-button { margin-top: 12px; background: transparent; }
+.completion-dialog { width: 340px; text-align: center; }
+.celebration-mark { color: #bd8c38; font-size: 48px; animation: celebrate .7s ease-out; }
+.completion-dialog h2 { margin-bottom: 8px; }
+.completion-dialog p { margin-bottom: 10px; }
+.completion-dialog #completion-name, .completion-dialog #completion-details { color: #7c8e80; font-size: 13px; }
+.completion-score { font: bold 32px Georgia, serif; color: #315940; }
+.completion-record { color: #a87519; font-weight: bold; font-size: 13px; }
+.completion-actions { display: flex; gap: 8px; margin-top: 20px; }
+@keyframes celebrate { from { transform: scale(.4) rotate(-35deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .celebration-mark { animation: none; } }
 @media (max-width: 700px) {
   .app-shell { padding: 0 12px 32px; }
   .topbar { height: 59px; }

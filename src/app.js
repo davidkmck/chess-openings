@@ -1,6 +1,7 @@
 import { Chess } from './vendor/chess.js';
 import { catalogMoves, identifyPosition } from './catalog-builder.js';
 import { openings } from './openings.js';
+import { scorePractice, readProgress, recordPractice } from './scoring.js';
 
 const $ = (id) => document.getElementById(id);
 const files = 'abcdefgh';
@@ -26,6 +27,28 @@ let catalog = null;
 let catalogFailed = false;
 let recognition = [];
 let pendingPromotion = null;
+let turnTimes = [];
+let turnElapsed = 0;
+let turnStarted = null;
+let hintedTurns = 0;
+
+function resumeTurnClock() {
+  if (mode === 'challenge' && (state === 'turn' || state === 'incorrect') && !document.hidden && turnStarted === null) {
+    turnStarted = performance.now();
+  }
+}
+
+function pauseTurnClock() {
+  if (turnStarted !== null) {
+    turnElapsed += performance.now() - turnStarted;
+    turnStarted = null;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseTurnClock();
+  else resumeTurnClock();
+});
 
 function notice(message) {
   $('app-notice').textContent = message;
@@ -56,13 +79,20 @@ function renderMenu() {
   const list = $('opening-list');
   list.replaceChildren();
   for (const item of openings) {
-    const count = Number.isSafeInteger(progress[item.id]) && progress[item.id] > 0 ? progress[item.id] : 0;
+    const { finishes: count, mastered } = readProgress(progress[item.id]);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'opening-card';
     button.setAttribute('aria-pressed', String(mode === 'challenge' && item.id === opening.id));
     const label = document.createElement('span');
     label.textContent = item.name;
+    if (mastered) {
+      const star = document.createElement('span');
+      star.className = 'mastery-star';
+      star.textContent = ' ★';
+      star.setAttribute('aria-label', ', mastered');
+      label.append(star);
+    }
     const detail = document.createElement('small');
     detail.textContent = `${item.tag} · ${count} ${count === 1 ? 'FINISH' : 'FINISHES'}`;
     button.append(label, detail);
@@ -77,6 +107,7 @@ function renderMenu() {
 
 function start(nextMode, preserveOrientation = false) {
   clearTimeout(timer);
+  if ($('completion-dialog').open) $('completion-dialog').close();
   if ($('promotion-dialog').open) $('promotion-dialog').close();
   pendingPromotion = null;
   mode = nextMode;
@@ -85,9 +116,14 @@ function start(nextMode, preserveOrientation = false) {
   selected = null;
   hinted = false;
   mistakes = 0;
+  turnTimes = [];
+  turnElapsed = 0;
+  turnStarted = null;
+  hintedTurns = 0;
   completed = false;
   recognition = [];
   state = mode === 'challenge' && opening.color === 'b' ? 'opponent' : 'turn';
+  resumeTurnClock();
   $('menu').open = false;
   renderMenu();
   render();
@@ -109,6 +145,7 @@ function scheduleOpponent() {
     if (game.history().length === opening.moves.length) finish();
     else {
       state = 'turn';
+      resumeTurnClock();
       render();
     }
   }, 450);
@@ -117,13 +154,20 @@ function scheduleOpponent() {
 function finish() {
   if (!completed) {
     completed = true;
-    const previous = progress[opening.id];
-    progress[opening.id] = (Number.isSafeInteger(previous) && previous > 0 ? previous : 0) + 1;
+    const previous = readProgress(progress[opening.id]);
+    const score = scorePractice(turnTimes, mistakes, hintedTurns);
+    progress[opening.id] = recordPractice(previous, score, mistakes);
     saveProgress();
     renderMenu();
+    $('completion-name').textContent = opening.name;
+    $('completion-score').textContent = `${score} / 1000`;
+    $('completion-details').textContent = `${mistakes} ${mistakes === 1 ? 'retry' : 'retries'} · ${hintedTurns} ${hintedTurns === 1 ? 'hinted turn' : 'hinted turns'}`;
+    $('completion-record').textContent = previous.bestScore === null ? 'Your first best score!' : score > previous.bestScore ? 'New personal best!' : `Personal best: ${previous.bestScore}`;
+    $('completion-mastery').textContent = mistakes === 0 ? (previous.mastered ? '★ Mastered again!' : '★ Mastery unlocked — no mistakes!') : '';
   }
   state = 'complete';
   render();
+  $('completion-dialog').showModal();
 }
 
 function updateRecognition() {
@@ -143,6 +187,11 @@ function rebuildRecognition() {
 }
 
 function playMove(from, to, promotion) {
+  if (mode === 'challenge') {
+    pauseTurnClock();
+    turnTimes.push(turnElapsed);
+    turnElapsed = 0;
+  }
   game.move({ from, to, ...(promotion ? { promotion } : {}) });
   selected = null;
   hinted = false;
@@ -307,6 +356,8 @@ function renderChallenge(history) {
   $('training-category').textContent = 'OPENING CHALLENGE';
   $('opening-name').textContent = opening.name;
   $('side-pill').textContent = `PLAYING ${opening.color === 'w' ? 'WHITE' : 'BLACK'}`;
+  const best = readProgress(progress[opening.id]).bestScore;
+  $('best-score').textContent = best === null ? 'BEST —' : `BEST ${best}`;
   $('board-progress').textContent = `${done} / ${ownMoves} MOVES`;
   $('coach-label').textContent = 'YOUR PRACTICE';
   $('move-count').textContent = `${done} / ${ownMoves}`;
@@ -377,6 +428,7 @@ function render() {
     : 'No catalogued next moves from this position.';
   $('undo-button').hidden = mode !== 'explore';
   $('challenge-progress').hidden = mode !== 'challenge';
+  $('best-score').hidden = mode !== 'challenge';
   $('turn-label').textContent = `${game.turn() === 'w' ? 'WHITE' : 'BLACK'} TO MOVE`;
   if (mode === 'challenge') renderChallenge(history);
   else renderExplore(history);
@@ -407,6 +459,7 @@ $('explore-mode').addEventListener('click', () => {
   $('menu').querySelector('summary').focus({ preventScroll: true });
 });
 $('hint-button').addEventListener('click', () => {
+  if (mode === 'challenge' && !hinted) hintedTurns++;
   hinted = mode === 'explore' ? !hinted : true;
   if (mode === 'challenge') state = 'turn';
   render();
@@ -424,6 +477,8 @@ $('flip-button').addEventListener('click', () => {
   render();
 });
 $('restart-button').addEventListener('click', () => start(mode, true));
+$('completion-replay').addEventListener('click', () => start('challenge', true));
+$('completion-dismiss').addEventListener('click', () => $('completion-dialog').close());
 document.querySelectorAll('[data-promotion]').forEach((button) => {
   button.addEventListener('click', () => {
     const move = pendingPromotion;

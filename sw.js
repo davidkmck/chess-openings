@@ -1,6 +1,6 @@
-const CACHE = 'first-move-v5';
+const CACHE = 'first-move-v6';
 const ASSETS = [
-  './', './index.html', './styles.css', './src/app.js', './src/openings.js',
+  './', './index.html', './styles.css', './src/app.js', './src/openings.js', './src/scoring.js',
   './src/catalog-builder.js', './src/vendor/chess.js', './data/positions.json',
   './manifest.webmanifest', './icon-192.png', './icon.png'
 ];

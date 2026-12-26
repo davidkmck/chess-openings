@@ -32,7 +32,7 @@
       <main class="workspace" aria-label="Opening trainer">
         <div class="training-header">
           <div><p class="eyebrow" id="training-category"></p><h1 id="opening-name"></h1></div>
-          <span class="side-pill" id="side-pill"></span>
+          <div class="header-scores"><span class="side-pill" id="side-pill"></span><span class="best-score" id="best-score" hidden></span></div>
         </div>
         <div class="board-layout">
           <div class="board-column">
@@ -73,6 +73,20 @@
         <button type="button" data-promotion="n">Knight</button>
       </div>
       <button id="cancel-promotion" class="cancel-button" type="button">Cancel</button>
+    </dialog>
+    <dialog id="completion-dialog" class="completion-dialog" aria-labelledby="completion-title" aria-describedby="completion-details completion-record completion-mastery">
+      <div class="celebration-mark" aria-hidden="true">✦</div>
+      <p class="status-kicker">LINE COMPLETE</p>
+      <h2 id="completion-title">Brilliant work!</h2>
+      <p id="completion-name"></p>
+      <p class="completion-score" id="completion-score"></p>
+      <p id="completion-record" class="completion-record"></p>
+      <p id="completion-mastery" class="completion-record"></p>
+      <p id="completion-details"></p>
+      <div class="completion-actions">
+        <button id="completion-replay" class="primary-button" type="button">Practice again</button>
+        <button id="completion-dismiss" class="secondary-button" type="button">Done</button>
+      </div>
     </dialog>
     <script type="module" src="./src/app.js"></script>
   </body>
