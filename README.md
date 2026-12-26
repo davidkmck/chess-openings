@@ -2,14 +2,16 @@
 
 A small, phone-first, offline chess opening trainer. Open the menu to choose a mode:
 
-- **Opening challenges:** practice 20 fixed lines as White or Black. Finishes and personal best scores are saved on this device. A star marks an opening once you complete it without a mistake; hints do not prevent mastery.
+- **Opening challenges:** practice two curated variations for each of 20 openings as White or Black. Choose between the supported moves as you play. Finishes and personal best scores are saved on this device. A star marks an opening once you complete every supported variation without a mistake; hints do not prevent mastery.
 - **Explore openings** (the default): move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Show hints to see arrows and notation for catalogued next moves, or undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
 
 Use the flip button to view the board from either side in both modes.
 
 ### Challenge scoring
 
-Complete the line to earn 700 points plus up to 300 speed points. Each move earns full speed credit immediately, falling linearly to zero at 30 seconds; the score uses the average across your moves. Each incorrect attempt costs 50 points, and using a hint costs 50 points once per turn. Scores are rounded and cannot go below zero. Only your turns are timed; the clock pauses while the app is backgrounded or the computer moves.
+Complete a variation to earn 700 points plus up to 300 speed points. Each move earns full speed credit immediately, falling linearly to zero at 30 seconds; the score uses the average across your moves. Each illegal attempt costs 50 points, and using a hint costs 50 points once per turn. A legal move outside the practiced variations is not played or penalized as a retry: it may be perfectly good, but is not part of this exercise. Scores are rounded and cannot go below zero. Only your turns are timed; the clock pauses while the app is backgrounded or the computer moves.
+
+Existing finish counts and best scores are preserved. A previous mistake-free completion counts toward the original variation, except for the King's Gambit, whose original line was extended to include the follow-up to the knight sacrifice. The opening star now requires completing both supported variations without mistakes.
 
 ## Run locally
 
@@ -33,7 +35,7 @@ Then visit `http://localhost:8000`. No build step or application dependencies ar
 
 Once the app has loaded online and its service worker has installed, it can be used offline on the same device and browser. Install it through the browser's install button or menu; on iOS, use Share → Add to Home Screen. Installation and service workers require HTTPS or localhost. Progress is stored in browser local storage and is not synced between devices.
 
-Challenges follow the selected fixed line rather than playing a full game. The identifier uses the most recently matched opening name until a more specific named position appears; it can only recognize positions in the bundled catalog. To deploy an update, increment the cache name in `sw.js`. An existing service worker updates once its old app tabs have been closed.
+Challenges follow curated variations rather than playing a full game. They do not cover every sound continuation; Explore mode can be used to investigate other catalogued moves. The identifier uses the most recently matched opening name until a more specific named position appears; it can only recognize positions in the bundled catalog. To deploy an update, increment the cache name in `sw.js`. An existing service worker updates once its old app tabs have been closed.
 
 ## Data and licenses
 

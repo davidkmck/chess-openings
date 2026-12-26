@@ -2,6 +2,7 @@ import { Chess } from './vendor/chess.js';
 import { catalogMoves, identifyPosition } from './catalog-builder.js';
 import { openings } from './openings.js';
 import { scorePractice, readProgress, recordPractice } from './scoring.js';
+import { variationsFor } from './variations.js';
 
 const $ = (id) => document.getElementById(id);
 const files = 'abcdefgh';
@@ -31,9 +32,28 @@ let turnTimes = [];
 let turnElapsed = 0;
 let turnStarted = null;
 let hintedTurns = 0;
+let matchingVariations = [];
+
+function variationIds(item) {
+  return variationsFor(item).map((variation) => variation.id);
+}
+
+function openingProgress(item) {
+  return readProgress(progress[item.id], variationIds(item), item.id !== 'kings-gambit');
+}
+
+function challengeMoves() {
+  const index = game.history().length;
+  const moves = new Map();
+  for (const variation of matchingVariations) {
+    const move = variation.moves[index];
+    if (move) moves.set(move[0] + move[1], { from: move[0], to: move[1], san: move[2], note: move[3] });
+  }
+  return [...moves.values()];
+}
 
 function resumeTurnClock() {
-  if (mode === 'challenge' && (state === 'turn' || state === 'incorrect') && !document.hidden && turnStarted === null) {
+  if (mode === 'challenge' && (state === 'turn' || state === 'incorrect' || state === 'unsupported') && !document.hidden && turnStarted === null) {
     turnStarted = performance.now();
   }
 }
@@ -79,7 +99,7 @@ function renderMenu() {
   const list = $('opening-list');
   list.replaceChildren();
   for (const item of openings) {
-    const { finishes: count, mastered } = readProgress(progress[item.id]);
+    const { finishes: count, mastered, masteredVariations } = openingProgress(item);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'opening-card';
@@ -94,7 +114,7 @@ function renderMenu() {
       label.append(star);
     }
     const detail = document.createElement('small');
-    detail.textContent = `${item.tag} · ${count} ${count === 1 ? 'FINISH' : 'FINISHES'}`;
+    detail.textContent = `${item.tag} · ${count} ${count === 1 ? 'FINISH' : 'FINISHES'} · ${masteredVariations.length}/${variationIds(item).length} LINES`;
     button.append(label, detail);
     button.addEventListener('click', () => {
       opening = item;
@@ -122,6 +142,7 @@ function start(nextMode, preserveOrientation = false) {
   hintedTurns = 0;
   completed = false;
   recognition = [];
+  matchingVariations = mode === 'challenge' ? variationsFor(opening) : [];
   state = mode === 'challenge' && opening.color === 'b' ? 'opponent' : 'turn';
   resumeTurnClock();
   $('menu').open = false;
@@ -132,7 +153,7 @@ function start(nextMode, preserveOrientation = false) {
 
 function scheduleOpponent() {
   timer = setTimeout(() => {
-    const move = opening.moves[game.history().length];
+    const move = matchingVariations[0].moves[game.history().length];
     try {
       game.move({ from: move[0], to: move[1] });
     } catch (error) {
@@ -142,7 +163,7 @@ function scheduleOpponent() {
       render();
       return;
     }
-    if (game.history().length === opening.moves.length) finish();
+    if (game.history().length === matchingVariations[0].moves.length) finish();
     else {
       state = 'turn';
       resumeTurnClock();
@@ -154,16 +175,21 @@ function scheduleOpponent() {
 function finish() {
   if (!completed) {
     completed = true;
-    const previous = readProgress(progress[opening.id]);
+    const previous = openingProgress(opening);
+    const variation = matchingVariations[0];
+    const ids = variationIds(opening);
     const score = scorePractice(turnTimes, mistakes, hintedTurns);
-    progress[opening.id] = recordPractice(previous, score, mistakes);
+    progress[opening.id] = recordPractice(previous, score, mistakes, variation.id, ids, false);
+    const current = openingProgress(opening);
     saveProgress();
     renderMenu();
-    $('completion-name').textContent = opening.name;
+    $('completion-name').textContent = `${opening.name} · ${variation.name}`;
     $('completion-score').textContent = `${score} / 1000`;
     $('completion-details').textContent = `${mistakes} ${mistakes === 1 ? 'retry' : 'retries'} · ${hintedTurns} ${hintedTurns === 1 ? 'hinted turn' : 'hinted turns'}`;
     $('completion-record').textContent = previous.bestScore === null ? 'Your first best score!' : score > previous.bestScore ? 'New personal best!' : `Personal best: ${previous.bestScore}`;
-    $('completion-mastery').textContent = mistakes === 0 ? (previous.mastered ? '★ Mastered again!' : '★ Mastery unlocked — no mistakes!') : '';
+    $('completion-mastery').textContent = current.mastered
+      ? (previous.mastered ? '★ Opening mastered!' : '★ Opening mastery unlocked!')
+      : `${current.masteredVariations.length} / ${ids.length} variations mastered${mistakes === 0 ? ' — no mistakes on this line!' : ''}`;
   }
   state = 'complete';
   render();
@@ -199,7 +225,7 @@ function playMove(from, to, promotion) {
     updateRecognition();
     state = 'turn';
     render();
-  } else if (game.history().length === opening.moves.length) {
+  } else if (game.history().length === matchingVariations[0].moves.length) {
     finish();
   } else {
     state = 'opponent';
@@ -217,14 +243,18 @@ function selectSquare(square) {
     selected = square;
   } else if (selected) {
     if (mode === 'challenge') {
-      const move = opening.moves[game.history().length];
-      if (selected === move[0] && square === move[1]) {
+      const index = game.history().length;
+      const next = matchingVariations.filter((variation) =>
+        variation.moves[index]?.[0] === selected && variation.moves[index]?.[1] === square);
+      if (next.length) {
+        matchingVariations = next;
         playMove(selected, square);
         return;
       }
-      mistakes++;
+      const legal = game.moves({ square: selected, verbose: true }).some((move) => move.to === square);
+      if (!legal) mistakes++;
       selected = null;
-      state = 'incorrect';
+      state = legal ? 'unsupported' : 'incorrect';
       render();
       return;
     }
@@ -263,7 +293,7 @@ function renderBoard(hints) {
       button.type = 'button';
       button.dataset.square = square;
       const light = (files.indexOf(square[0]) + Number(square[1])) % 2 === 1;
-      button.className = `square ${light ? 'light' : 'dark'}${selected === square ? ' selected' : ''}${last && (last.from === square || last.to === square) ? ' last-move' : ''}${mode === 'challenge' && hinted && opening.moves[history.length]?.[0] === square ? ' hint-square' : ''}${legal.includes(square) ? ' legal-target' : ''}${piece ? ' occupied' : ''}`;
+      button.className = `square ${light ? 'light' : 'dark'}${selected === square ? ' selected' : ''}${last && (last.from === square || last.to === square) ? ' last-move' : ''}${mode === 'challenge' && hinted && hints.some((move) => move.from === square) ? ' hint-square' : ''}${legal.includes(square) ? ' legal-target' : ''}${piece ? ' occupied' : ''}`;
       button.setAttribute('aria-label', `${square}${piece ? `, ${piece.color === 'w' ? 'white' : 'black'} ${pieceNames[piece.type]}` : ', empty'}`);
       button.setAttribute('aria-pressed', String(selected === square));
       if (piece) {
@@ -351,27 +381,32 @@ function renderPlayers() {
 }
 
 function renderChallenge(history) {
-  const ownMoves = opening.moves.filter((_, i) => i % 2 === (opening.color === 'w' ? 0 : 1)).length;
+  const counts = matchingVariations.map((variation) => variation.moves.filter((_, i) => i % 2 === (opening.color === 'w' ? 0 : 1)).length);
+  const ownMoves = Math.max(...counts);
+  const moveTotal = Math.min(...counts) === ownMoves ? String(ownMoves) : `${Math.min(...counts)}–${ownMoves}`;
   const done = history.filter((_, i) => i % 2 === (opening.color === 'w' ? 0 : 1)).length;
   $('training-category').textContent = 'OPENING CHALLENGE';
   $('opening-name').textContent = opening.name;
   $('side-pill').textContent = `PLAYING ${opening.color === 'w' ? 'WHITE' : 'BLACK'}`;
-  const best = readProgress(progress[opening.id]).bestScore;
+  const progress = openingProgress(opening);
+  const best = progress.bestScore;
   $('best-score').textContent = best === null ? 'BEST —' : `BEST ${best}`;
-  $('board-progress').textContent = `${done} / ${ownMoves} MOVES`;
+  $('board-progress').textContent = `${done} / ${moveTotal} MOVES`;
   $('coach-label').textContent = 'YOUR PRACTICE';
-  $('move-count').textContent = `${done} / ${ownMoves}`;
+  $('move-count').textContent = `${done} / ${moveTotal}`;
   $('progress-fill').style.width = `${done / ownMoves * 100}%`;
-  $('progress-label').textContent = `${done} / ${ownMoves}`;
+  $('progress-label').textContent = `${done} / ${moveTotal}`;
+  $('variation-progress').textContent = `${progress.masteredVariations.length} / ${variationIds(opening).length} variations mastered · ${variationsFor(opening).map((variation) => `${variation.name}${progress.masteredVariations.includes(variation.id) ? ' ★' : ''}`).join(' / ')}`;
   $('hint-button').disabled = state === 'opponent' || state === 'complete' || state === 'error';
   $('status-kicker').textContent = state === 'complete' ? 'LINE COMPLETE' : state === 'opponent' ? 'THEIR TURN' : state === 'error' ? 'CHALLENGE ERROR' : 'YOUR TURN';
-  $('status-title').textContent = state === 'complete' ? 'Nicely played.' : state === 'opponent' ? 'Their move.' : state === 'incorrect' ? 'Not quite. Try again.' : state === 'error' ? 'Unable to continue.' : 'Find your move.';
+  $('status-title').textContent = state === 'complete' ? 'Nicely played.' : state === 'opponent' ? 'Their move.' : state === 'incorrect' ? 'That move isn’t legal.' : state === 'unsupported' ? 'Outside these practice lines.' : state === 'error' ? 'Unable to continue.' : 'Find your move.';
   $('status-message').textContent = state === 'complete'
     ? `You finished the line${mistakes ? ` with ${mistakes} ${mistakes === 1 ? 'retry' : 'retries'}` : ' without a retry'}.`
     : state === 'opponent' ? 'Watch how the other side responds.'
-    : state === 'incorrect' ? 'That’s not the move in this line. Try again or ask for a hint.'
+    : state === 'incorrect' ? 'Try another move or ask for a hint.'
+    : state === 'unsupported' ? 'This legal move isn’t in the practiced variations. It may still be good; no retry penalty was applied.'
     : state === 'error' ? 'Choose another challenge or restart.'
-    : hinted ? `${opening.moves[history.length][3]} Try ${opening.moves[history.length][2]}.`
+    : hinted ? `Practiced ${challengeMoves().length === 1 ? 'move' : 'moves'}: ${challengeMoves().map((move) => move.san).join(', ')}.${challengeMoves().length === 1 ? ` ${challengeMoves()[0].note}` : ''}`
     : 'Select a piece, then choose its destination.';
 }
 
@@ -410,7 +445,7 @@ function renderExplore(history) {
 }
 
 function render() {
-  const hints = mode === 'explore' && hinted && catalog ? catalogMoves(catalog, game) : [];
+  const hints = !hinted ? [] : mode === 'explore' ? (catalog ? catalogMoves(catalog, game) : []) : challengeMoves();
   renderBoard(hints);
   renderPlayers();
   const history = game.history();
