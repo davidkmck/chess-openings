@@ -17,6 +17,9 @@ async function waitFor(condition, message) {
 
 const key = 'first-move-progress-v1';
 const original = localStorage.getItem(key);
+const sessionKey = 'first-move-sessions-v1';
+const originalSession = localStorage.getItem(sessionKey);
+localStorage.removeItem(sessionKey);
 const frame = document.createElement('iframe');
 frame.hidden = true;
 frame.title = 'Mastery test';
@@ -123,7 +126,9 @@ try {
   });
   frame.contentWindow.location.reload();
   await reloaded;
-  await waitFor(() => !frame.contentDocument.querySelector('#hint-button').disabled, 'Catalog did not reload');
+  await waitFor(() => ['data/positions.json', 'data/opening-frequencies.json'].every((path) =>
+    frame.contentWindow.performance.getEntriesByType('resource').some((entry) => entry.name.endsWith(path) && entry.responseEnd > 0)
+  ), 'Opening data did not reload');
   assert([...frame.contentDocument.querySelectorAll('.opening-card')].find((item) => item.textContent.includes('Italian Game')).querySelector('.mastery-star:not(.half)'), 'The full star should survive a reload');
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {
@@ -133,4 +138,6 @@ try {
   frame.remove();
   if (original === null) localStorage.removeItem(key);
   else localStorage.setItem(key, original);
+  if (originalSession === null) localStorage.removeItem(sessionKey);
+  else localStorage.setItem(sessionKey, originalSession);
 }

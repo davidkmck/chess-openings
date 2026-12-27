@@ -13,6 +13,9 @@ async function waitFor(condition, message) {
   }
 }
 
+const sessionKey = 'first-move-sessions-v1';
+const originalSession = localStorage.getItem(sessionKey);
+localStorage.removeItem(sessionKey);
 const frame = document.createElement('iframe');
 frame.hidden = true;
 frame.title = 'Play mode test';
@@ -201,4 +204,6 @@ try {
   console.error(error);
 } finally {
   frame.remove();
+  if (originalSession === null) localStorage.removeItem(sessionKey);
+  else localStorage.setItem(sessionKey, originalSession);
 }

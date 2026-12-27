@@ -8,6 +8,8 @@ A small, phone-first, offline chess opening trainer. Open the menu to choose a m
 
 Use the flip button to view the board from either side in all modes. A highlighted indicator shows whose turn it is beside the board. During catalog play, the computer picks a catalogued move without evaluating its strength. The optional engine uses a shallow material and positioning evaluation; it is a basic opponent, not a full-strength chess engine. In Explore and catalog play, toggle hints to show or hide catalogued moves; hints are unavailable once engine play starts.
 
+Each mode remembers its current board and settings when you switch modes or reopen the app. Challenge timing pauses while you are away. Choosing a different opening starts a new challenge; Restart resets the current mode. Sessions are stored on this device and are not synced.
+
 Open **Menu → Board appearance** to choose board colors, piece styles, and piece colors independently. Appearance is saved on this device and works offline. On desktop in landscape, the board scales to fit the window height.
 
 ### Challenge scoring
@@ -50,4 +52,4 @@ The offline move frequencies are derived from the first 25,623 complete rated st
 
 Legal moves are provided by [chess.js 1.4.0](https://github.com/jhlywa/chess.js), distributed under the BSD 2-Clause license in `src/vendor/CHESS-JS-LICENSE`.
 
-To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/appearance.html`, `http://127.0.0.1:8000/tests/catalog.html`, `http://127.0.0.1:8000/tests/challenges.html`, `http://127.0.0.1:8000/tests/engine.html`, `http://127.0.0.1:8000/tests/play.html`, and `http://127.0.0.1:8000/tests/results.html`.
+To run the checks, start the local server and visit `http://127.0.0.1:8000/tests/appearance.html`, `http://127.0.0.1:8000/tests/catalog.html`, `http://127.0.0.1:8000/tests/challenges.html`, `http://127.0.0.1:8000/tests/engine.html`, `http://127.0.0.1:8000/tests/play.html`, `http://127.0.0.1:8000/tests/results.html`, and `http://127.0.0.1:8000/tests/sessions.html`.

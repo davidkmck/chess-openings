@@ -12,6 +12,9 @@ async function waitFor(condition, message) {
   }
 }
 
+const sessionKey = 'first-move-sessions-v1';
+const originalSession = localStorage.getItem(sessionKey);
+localStorage.removeItem(sessionKey);
 const frame = document.createElement('iframe');
 frame.hidden = true;
 frame.title = 'Game result test';
@@ -23,7 +26,7 @@ try {
   frame.src = '../index.html';
   document.body.append(frame);
   await loaded;
-  const app = frame.contentDocument;
+  let app = frame.contentDocument;
   const click = (selector) => app.querySelector(selector).click();
   const move = (from, to) => {
     click(`[data-square="${from}"]`);
@@ -67,7 +70,19 @@ try {
   assert(app.querySelector('#result-dialog').open && app.querySelector('#result-title').textContent === 'Checkmate! You win!', 'White checkmate should celebrate a player win');
   assert(app.querySelector('#top-turn-indicator').hidden && app.querySelector('#bottom-turn-indicator').hidden, 'A completed game should not show an active turn');
   assert(app.querySelector('#result-dialog').classList.contains('victory'), 'A player win should show the victory effect');
+  const reloaded = new Promise((resolve) => { frame.onload = resolve; });
+  frame.contentWindow.location.reload();
+  await reloaded;
+  app = frame.contentDocument;
+  await waitFor(() => app.querySelector('#result-dialog').open, 'Game result did not restore');
+  assert(app.querySelector('#result-title').textContent === 'Checkmate! You win!' && app.querySelector('#result-dialog').classList.contains('victory'), 'Reloading should preserve the result and victory effect');
   click('#result-dismiss');
+  const dismissedReload = new Promise((resolve) => { frame.onload = resolve; });
+  frame.contentWindow.location.reload();
+  await dismissedReload;
+  app = frame.contentDocument;
+  await waitFor(() => !app.querySelector('#result-options').hidden, 'Dismissed result did not restore');
+  assert(!app.querySelector('#result-dialog').open && app.querySelector('#status-title').textContent === 'Checkmate! You win!', 'A dismissed result should remain available without reopening');
   click('#undo-button');
   assert(app.querySelector('#status-kicker').textContent === 'ENGINE PLAY', 'Undo should return to engine play after a win');
   move('h5', 'f7');
@@ -128,4 +143,6 @@ try {
   console.error(error);
 } finally {
   frame.remove();
+  if (originalSession === null) localStorage.removeItem(sessionKey);
+  else localStorage.setItem(sessionKey, originalSession);
 }

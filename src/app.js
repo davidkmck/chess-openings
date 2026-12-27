@@ -14,6 +14,7 @@ const pieces = {
 const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
 const storageKey = 'first-move-progress-v1';
 const appearanceKey = 'first-move-appearance-v1';
+const sessionKey = 'first-move-sessions-v1';
 let progress = {};
 let opening = openings[0];
 let mode = 'play';
@@ -40,6 +41,9 @@ let matchingVariations = [];
 let engineMode = false;
 let engineWorker = null;
 let playResult = null;
+let sessions = {};
+let sessionReady = false;
+let pendingPlayRestore = null;
 
 function variationIds(item) {
   return variationsFor(item).map((variation) => variation.id);
@@ -73,8 +77,18 @@ function pauseTurnClock() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pauseTurnClock();
+  if (document.hidden) {
+    pauseTurnClock();
+    saveSession();
+  }
   else resumeTurnClock();
+});
+window.addEventListener('pagehide', () => {
+  pauseTurnClock();
+  saveSession();
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) resumeTurnClock();
 });
 
 function notice(message) {
@@ -144,6 +158,202 @@ function updateAppearance() {
   saveAppearance();
 }
 
+function saveSession() {
+  if (!sessionReady) return;
+  if (!(mode === 'play' && pendingPlayRestore)) {
+    sessions[mode] = {
+      moves: game.history(),
+      flipped,
+      selected,
+      hinted,
+      state,
+      openingId: opening.id,
+      mistakes,
+      hintedTurns,
+      turnTimes: [...turnTimes],
+      turnElapsed: turnElapsed + (turnStarted === null ? 0 : performance.now() - turnStarted),
+      completed,
+      engineMode,
+      engineDepth: $('engine-depth').value,
+      playResult,
+      pendingPromotion,
+      dialogs: {
+        catalog: $('catalog-dialog').open,
+        result: $('result-dialog').open,
+        completion: $('completion-dialog').open,
+        promotion: $('promotion-dialog').open
+      },
+      completion: completed ? Object.fromEntries(
+        ['name', 'score', 'details', 'record', 'mastery'].map((part) => [part, $(`completion-${part}`).textContent])
+      ) : null
+    };
+  }
+  try {
+    localStorage.setItem(sessionKey, JSON.stringify({ version: 1, activeMode: mode, sessions }));
+  } catch (error) {
+    console.error('Unable to save session:', error);
+    notice('Your current session could not be saved on this device.');
+  }
+}
+
+function loadSessions() {
+  try {
+    const stored = localStorage.getItem(sessionKey);
+    if (stored === null) return 'play';
+    const saved = JSON.parse(stored);
+    if (!saved || saved.version !== 1 || !['play', 'explore', 'challenge'].includes(saved.activeMode)
+      || !saved.sessions || typeof saved.sessions !== 'object' || Array.isArray(saved.sessions)) {
+      throw new Error('Invalid saved sessions.');
+    }
+    sessions = saved.sessions;
+    return saved.activeMode;
+  } catch (error) {
+    console.error('Unable to read saved sessions:', error);
+    notice('Saved sessions could not be read. Starting a new session.');
+    sessions = {};
+    return 'play';
+  }
+}
+
+function decodeSession(savedMode, snapshot) {
+  const states = {
+    play: ['turn', 'illegal', 'opponent', 'loading', 'catalog-error', 'catalog-end', 'engine-error', 'gameover'],
+    explore: ['turn', 'illegal'],
+    challenge: ['turn', 'incorrect', 'unsupported', 'opponent', 'complete', 'error']
+  };
+  const validNumber = (value) => Number.isFinite(value) && value >= 0;
+  if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.moves)
+    || snapshot.moves.some((move) => typeof move !== 'string')
+    || typeof snapshot.flipped !== 'boolean' || typeof snapshot.hinted !== 'boolean'
+    || !states[savedMode].includes(snapshot.state)
+    || !Number.isSafeInteger(snapshot.mistakes) || snapshot.mistakes < 0
+    || !Number.isSafeInteger(snapshot.hintedTurns) || snapshot.hintedTurns < 0
+    || !Array.isArray(snapshot.turnTimes) || !snapshot.turnTimes.every(validNumber)
+    || !validNumber(snapshot.turnElapsed) || typeof snapshot.completed !== 'boolean'
+    || typeof snapshot.engineMode !== 'boolean' || !['1', '2'].includes(snapshot.engineDepth)
+    || !snapshot.dialogs || ['catalog', 'result', 'completion', 'promotion'].some((key) => typeof snapshot.dialogs[key] !== 'boolean')) {
+    throw new Error('Invalid session data.');
+  }
+  const restoredGame = new Chess();
+  for (const move of snapshot.moves) restoredGame.move(move);
+  const restoredOpening = openings.find((item) => item.id === snapshot.openingId);
+  if (!restoredOpening) throw new Error('Unknown challenge opening.');
+  if (snapshot.selected !== null && (typeof snapshot.selected !== 'string'
+    || !/^[a-h][1-8]$/.test(snapshot.selected) || restoredGame.get(snapshot.selected)?.color !== restoredGame.turn())) {
+    throw new Error('Invalid selected square.');
+  }
+  if (snapshot.pendingPromotion !== null && (!snapshot.pendingPromotion || snapshot.pendingPromotion.from !== snapshot.selected
+    || !restoredGame.moves({ square: snapshot.selected, verbose: true }).some((move) =>
+      move.to === snapshot.pendingPromotion.to && move.promotion))) {
+    throw new Error('Invalid pending promotion.');
+  }
+  if (snapshot.dialogs.promotion !== (snapshot.pendingPromotion !== null)) throw new Error('Invalid promotion dialog.');
+  if (snapshot.playResult !== null && (!snapshot.playResult || typeof snapshot.playResult.won !== 'boolean'
+    || typeof snapshot.playResult.title !== 'string' || typeof snapshot.playResult.description !== 'string')) {
+    throw new Error('Invalid game result.');
+  }
+  if ((savedMode !== 'challenge' && snapshot.completed)
+    || (snapshot.dialogs.completion && (savedMode !== 'challenge' || !snapshot.completed))) {
+    throw new Error('Invalid completion state.');
+  }
+  let restoredVariations = [];
+  if (savedMode === 'challenge') {
+    restoredVariations = variationsFor(restoredOpening).filter((variation) =>
+      snapshot.moves.every((move, index) => variation.moves[index]?.[2] === move));
+    const ownMoves = restoredGame.history({ verbose: true }).filter((move) => move.color === restoredOpening.color).length;
+    if (!restoredVariations.length || snapshot.turnTimes.length !== ownMoves
+      || snapshot.completed !== (snapshot.state === 'complete')
+      || (snapshot.completed && snapshot.moves.length !== restoredVariations[0].moves.length)
+      || (!snapshot.completed && snapshot.moves.length >= restoredVariations[0].moves.length)
+      || (snapshot.state === 'opponent' && restoredGame.turn() === restoredOpening.color)
+      || (['turn', 'incorrect', 'unsupported'].includes(snapshot.state) && restoredGame.turn() !== restoredOpening.color)
+      || (snapshot.completed && (!snapshot.completion
+        || ['name', 'score', 'details', 'record', 'mastery'].some((part) => typeof snapshot.completion[part] !== 'string')))) {
+      throw new Error('Invalid challenge session.');
+    }
+  }
+  return { game: restoredGame, opening: restoredOpening, variations: restoredVariations };
+}
+
+function closeSessionDialogs() {
+  pendingPromotion = null;
+  for (const id of ['catalog-dialog', 'result-dialog', 'completion-dialog', 'promotion-dialog']) {
+    if ($(id).open) $(id).close();
+  }
+}
+
+function restoreSession(nextMode) {
+  const snapshot = sessions[nextMode];
+  if (!snapshot) return false;
+  let restored;
+  try {
+    restored = decodeSession(nextMode, snapshot);
+  } catch (error) {
+    console.error(`Unable to restore ${nextMode} session:`, error);
+    notice(`The saved ${nextMode} session could not be restored. Starting a new one.`);
+    delete sessions[nextMode];
+    return false;
+  }
+  clearTimeout(timer);
+  stopEngine();
+  pauseTurnClock();
+  closeSessionDialogs();
+  mode = nextMode;
+  game = restored.game;
+  opening = restored.opening;
+  matchingVariations = restored.variations;
+  flipped = snapshot.flipped;
+  selected = snapshot.selected;
+  hinted = snapshot.hinted;
+  state = snapshot.state;
+  mistakes = snapshot.mistakes;
+  hintedTurns = snapshot.hintedTurns;
+  turnTimes = [...snapshot.turnTimes];
+  turnElapsed = snapshot.turnElapsed;
+  turnStarted = null;
+  completed = snapshot.completed;
+  engineMode = snapshot.engineMode;
+  $('engine-depth').value = snapshot.engineDepth;
+  $('catalog-depth').value = snapshot.engineDepth;
+  playResult = snapshot.playResult;
+  pendingPromotion = snapshot.pendingPromotion;
+  recognition = [];
+  if (catalog) rebuildRecognition();
+  if (completed) {
+    for (const part of ['name', 'score', 'details', 'record', 'mastery']) {
+      $(`completion-${part}`).textContent = snapshot.completion[part];
+    }
+  }
+  $('menu').open = false;
+  renderMenu();
+  if (mode === 'play') {
+    pendingPlayRestore = snapshot;
+    resumePlay();
+  } else {
+    pendingPlayRestore = null;
+    resumeTurnClock();
+    render();
+    if (mode === 'challenge' && state === 'opponent') scheduleOpponent();
+    if (snapshot.dialogs.completion) $('completion-dialog').showModal();
+    if (snapshot.dialogs.promotion) $('promotion-dialog').showModal();
+    saveSession();
+  }
+  return true;
+}
+
+function switchMode(nextMode, nextOpening = null) {
+  if (mode === nextMode && (!nextOpening || opening.id === nextOpening.id)) {
+    $('menu').open = false;
+    return;
+  }
+  pauseTurnClock();
+  saveSession();
+  const snapshot = sessions[nextMode];
+  if ((!nextOpening || snapshot?.openingId === nextOpening.id) && restoreSession(nextMode)) return;
+  if (nextOpening) opening = nextOpening;
+  start(nextMode, nextMode === 'play');
+}
+
 function masteryStar(mastery) {
   const star = document.createElement('span');
   star.className = `mastery-star${mastery === 'half' ? ' half' : ''}`;
@@ -171,8 +381,7 @@ function renderMenu() {
     detail.textContent = `${item.tag} · ${count} ${count === 1 ? 'FINISH' : 'FINISHES'} · ${masteredVariations.length}/${variationIds(item).length} LINES`;
     button.append(label, detail);
     button.addEventListener('click', () => {
-      opening = item;
-      start('challenge');
+      switchMode('challenge', item);
       $('menu').querySelector('summary').focus({ preventScroll: true });
     });
     list.append(button);
@@ -182,13 +391,11 @@ function renderMenu() {
 function start(nextMode, preserveOrientation = false) {
   clearTimeout(timer);
   stopEngine();
+  pauseTurnClock();
+  pendingPlayRestore = null;
   engineMode = false;
   playResult = null;
-  if ($('catalog-dialog').open) $('catalog-dialog').close();
-  if ($('result-dialog').open) $('result-dialog').close();
-  if ($('completion-dialog').open) $('completion-dialog').close();
-  if ($('promotion-dialog').open) $('promotion-dialog').close();
-  pendingPromotion = null;
+  closeSessionDialogs();
   mode = nextMode;
   if (!preserveOrientation) flipped = mode === 'challenge' && opening.color === 'b';
   game = new Chess();
@@ -283,6 +490,7 @@ function showCatalogDialog() {
     : `${match?.name ? `Last identified: ${match.name.name}. ` : ''}This position is not in the catalog; that does not mean your move was bad. Continue against a basic chess engine or restart.`;
   $('catalog-undo').disabled = $('undo-button').disabled;
   if (!$('catalog-dialog').open) $('catalog-dialog').showModal();
+  saveSession();
 }
 
 function getPlayResult() {
@@ -308,9 +516,10 @@ function showResultDialog() {
   $('result-mark').textContent = playResult.won ? '★' : '♞';
   $('result-dialog').classList.toggle('victory', playResult.won);
   if (!$('result-dialog').open) $('result-dialog').showModal();
+  saveSession();
 }
 
-function syncPlayTurn() {
+function syncPlayTurn({ showCatalog = true, showResult = true } = {}) {
   clearTimeout(timer);
   stopEngine();
   let finished = false;
@@ -349,9 +558,37 @@ function syncPlayTurn() {
     if ($('result-dialog').open) $('result-dialog').close();
   }
   render();
-  if (state === 'catalog-end') showCatalogDialog();
-  else if ($('catalog-dialog').open) $('catalog-dialog').close();
-  if (finished) showResultDialog();
+  if (state === 'catalog-end' && showCatalog) showCatalogDialog();
+  else if (state !== 'catalog-end' && $('catalog-dialog').open) $('catalog-dialog').close();
+  if (finished && showResult) showResultDialog();
+}
+
+function resumePlay() {
+  if (!pendingPlayRestore) {
+    syncPlayTurn();
+    return;
+  }
+  if (!catalog || (!frequencies && !frequenciesFailed)) {
+    state = catalogFailed ? 'catalog-error' : 'loading';
+    render();
+    return;
+  }
+  const snapshot = pendingPlayRestore;
+  pendingPlayRestore = null;
+  if (snapshot.state === 'engine-error') {
+    state = 'engine-error';
+    notice('The chess engine could not make a move. Retry, undo, or restart.');
+    render();
+  } else {
+    syncPlayTurn({ showCatalog: snapshot.dialogs.catalog, showResult: false });
+    if (snapshot.state === 'illegal' && state === 'turn') {
+      state = 'illegal';
+      render();
+    }
+    if (state === 'gameover' && snapshot.dialogs.result) showResultDialog();
+  }
+  if (snapshot.dialogs.promotion) $('promotion-dialog').showModal();
+  saveSession();
 }
 
 function scheduleOpponent() {
@@ -399,6 +636,7 @@ function finish() {
   state = 'complete';
   render();
   $('completion-dialog').showModal();
+  saveSession();
 }
 
 function updateRecognition() {
@@ -476,6 +714,7 @@ function selectSquare(square) {
     if (moves.some((move) => move.promotion)) {
       pendingPromotion = { from: selected, to: square };
       $('promotion-dialog').showModal();
+      saveSession();
       return;
     }
     playMove(selected, square);
@@ -759,18 +998,19 @@ function render() {
     }
   }
   $('move-summary').textContent = history.length ? `${Math.ceil(history.length / 2)} ${Math.ceil(history.length / 2) === 1 ? 'MOVE' : 'MOVES'}` : '—';
+  saveSession();
 }
 
 $('challenge-mode').addEventListener('click', () => {
-  start('challenge');
+  switchMode('challenge');
   $('menu').querySelector('summary').focus({ preventScroll: true });
 });
 $('explore-mode').addEventListener('click', () => {
-  start('explore');
+  switchMode('explore');
   $('menu').querySelector('summary').focus({ preventScroll: true });
 });
 $('play-mode').addEventListener('click', () => {
-  start('play', true);
+  switchMode('play');
   $('menu').querySelector('summary').focus({ preventScroll: true });
 });
 $('board-theme').addEventListener('change', updateAppearance);
@@ -821,6 +1061,11 @@ $('catalog-continue').addEventListener('click', () => {
 $('engine-depth').addEventListener('change', () => {
   $('catalog-depth').value = $('engine-depth').value;
   if (mode === 'play' && engineMode && state === 'opponent') syncPlayTurn();
+  else saveSession();
+});
+$('catalog-depth').addEventListener('change', () => {
+  $('engine-depth').value = $('catalog-depth').value;
+  saveSession();
 });
 $('engine-retry').addEventListener('click', syncPlayTurn);
 $('result-options').addEventListener('click', showResultDialog);
@@ -838,8 +1083,14 @@ document.querySelectorAll('[data-promotion]').forEach((button) => {
 });
 $('cancel-promotion').addEventListener('click', () => $('promotion-dialog').close());
 $('promotion-dialog').addEventListener('close', () => {
-  pendingPromotion = null;
+  if (!$('promotion-dialog').open) {
+    pendingPromotion = null;
+    saveSession();
+  }
 });
+for (const id of ['catalog-dialog', 'result-dialog', 'completion-dialog']) {
+  $(id).addEventListener('close', () => saveSession());
+}
 document.addEventListener('click', (event) => {
   if (!$('menu').contains(event.target)) $('menu').open = false;
 });
@@ -867,7 +1118,9 @@ window.addEventListener('appinstalled', () => {
 });
 
 loadAppearance();
-start('play');
+const lastMode = loadSessions();
+sessionReady = true;
+if (!restoreSession(lastMode)) start('play');
 fetch('./data/opening-frequencies.json')
   .then((response) => {
     if (!response.ok) throw new Error(`Opening frequencies request failed: ${response.status}`);
@@ -880,13 +1133,13 @@ fetch('./data/opening-frequencies.json')
       throw new Error('Invalid opening frequencies data.');
     }
     frequencies = data;
-    if (mode === 'play') syncPlayTurn();
+    if (mode === 'play') resumePlay();
   })
   .catch((error) => {
     console.error('Unable to load opening frequencies:', error);
     frequenciesFailed = true;
     notice('Opening frequencies could not be loaded. Catalog moves will have equal odds.');
-    if (mode === 'play') syncPlayTurn();
+    if (mode === 'play') resumePlay();
   });
 fetch('./data/positions.json')
   .then((response) => {
@@ -897,7 +1150,7 @@ fetch('./data/positions.json')
     catalog = data;
     if (mode === 'explore' || mode === 'play') {
       rebuildRecognition();
-      if (mode === 'play') syncPlayTurn();
+      if (mode === 'play') resumePlay();
       else render();
     }
   })
@@ -905,7 +1158,7 @@ fetch('./data/positions.json')
     console.error('Unable to load opening catalog:', error);
     catalogFailed = true;
     notice('The opening catalog could not be loaded. Reconnect and reload to enable identification.');
-    if (mode === 'play') syncPlayTurn();
+    if (mode === 'play') resumePlay();
     else if (mode === 'explore') render();
   });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

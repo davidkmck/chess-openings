@@ -4,6 +4,9 @@ function assert(condition, message) {
 
 const key = 'first-move-appearance-v1';
 const original = localStorage.getItem(key);
+const sessionKey = 'first-move-sessions-v1';
+const originalSession = localStorage.getItem(sessionKey);
+localStorage.removeItem(sessionKey);
 const frame = document.createElement('iframe');
 frame.hidden = true;
 frame.title = 'Appearance test';
@@ -133,4 +136,6 @@ try {
   frame.remove();
   if (original === null) localStorage.removeItem(key);
   else localStorage.setItem(key, original);
+  if (originalSession === null) localStorage.removeItem(sessionKey);
+  else localStorage.setItem(sessionKey, originalSession);
 }
