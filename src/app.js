@@ -592,6 +592,19 @@ function renderPlayers() {
   const label = (color) => `${color === 'w' ? 'WHITE' : 'BLACK'}${mode !== 'explore' ? (color === userColor ? ' / YOU' : ' / COMPUTER') : ''}`;
   $('board-top-player').textContent = label(top);
   $('board-bottom-player').textContent = label(bottom);
+  const active = !game.isGameOver() && (mode === 'explore'
+    || (mode === 'challenge' && ['turn', 'incorrect', 'unsupported', 'opponent'].includes(state))
+    || (mode === 'play' && ['turn', 'illegal', 'opponent'].includes(state)));
+  for (const [id, color] of [['top-turn-indicator', top], ['bottom-turn-indicator', bottom]]) {
+    const indicator = $(id);
+    const visible = active && game.turn() === color;
+    if (visible) {
+      const turn = mode === 'explore' ? 'TO MOVE' : color === userColor ? 'YOUR TURN' : 'THINKING';
+      if (indicator.textContent !== turn) indicator.textContent = turn;
+      indicator.setAttribute('aria-label', `${color === 'w' ? 'White' : 'Black'}: ${turn.toLowerCase()}`);
+    }
+    indicator.hidden = !visible;
+  }
 }
 
 function renderChallenge(history) {
@@ -711,7 +724,6 @@ function render() {
   $('engine-settings').hidden = mode !== 'play' || !engineMode;
   $('engine-retry').hidden = mode !== 'play' || state !== 'engine-error';
   $('result-options').hidden = mode !== 'play' || state !== 'gameover';
-  $('turn-label').textContent = `${game.turn() === 'w' ? 'WHITE' : 'BLACK'} TO MOVE`;
   if (mode === 'challenge') renderChallenge(history);
   else renderExplore(history);
   const container = $('move-history');

@@ -65,6 +65,7 @@ try {
   await reply('d1', 'h5', 8);
   move('h5', 'f7');
   assert(app.querySelector('#result-dialog').open && app.querySelector('#result-title').textContent === 'Checkmate! You win!', 'White checkmate should celebrate a player win');
+  assert(app.querySelector('#top-turn-indicator').hidden && app.querySelector('#bottom-turn-indicator').hidden, 'A completed game should not show an active turn');
   assert(app.querySelector('#result-dialog').classList.contains('victory'), 'A player win should show the victory effect');
   click('#result-dismiss');
   click('#undo-button');

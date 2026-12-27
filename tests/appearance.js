@@ -76,6 +76,25 @@ try {
   app = await load();
   assert(app.querySelector('#board-theme').value === 'sage' && app.querySelector('#piece-style').value === 'classic', 'Invalid saved settings should use defaults');
   assert(!app.querySelector('#app-notice').hidden, 'Invalid saved settings should be reported');
+  frame.hidden = false;
+  frame.style.cssText = 'position: fixed; visibility: hidden; border: 0; width: 1024px; height: 600px';
+  await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(resolve));
+  const board = app.querySelector('#board').getBoundingClientRect();
+  const actions = app.querySelector('.action-row').getBoundingClientRect();
+  const piece = app.querySelector('.piece').getBoundingClientRect();
+  const square = app.querySelector('.square').getBoundingClientRect();
+  assert(board.top >= 0 && board.bottom <= frame.contentWindow.innerHeight, 'The board should fit a short desktop landscape viewport');
+  assert(actions.bottom <= frame.contentWindow.innerHeight, 'Board controls should fit below the board');
+  assert(piece.width <= square.width && piece.height <= square.height, 'Classic pieces should fit their squares on a resized board');
+  frame.style.width = '1366px';
+  frame.style.height = '768px';
+  await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(resolve));
+  assert(app.querySelector('#board').getBoundingClientRect().bottom <= frame.contentWindow.innerHeight, 'The board should fit a typical laptop viewport');
+  assert(app.querySelector('.action-row').getBoundingClientRect().bottom <= frame.contentWindow.innerHeight, 'Board controls should fit a typical laptop viewport');
+  frame.style.width = '390px';
+  frame.style.height = '844px';
+  await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(resolve));
+  assert(app.querySelector('#board').getBoundingClientRect().width > 350, 'The phone board should continue to use the available width');
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}`;

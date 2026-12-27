@@ -53,9 +53,9 @@
         </div>
         <div class="board-layout">
           <div class="board-column">
-            <div class="board-topline"><span id="board-top-player"></span><span id="board-progress"></span></div>
+            <div class="board-topline"><span class="player-label"><span id="board-top-player"></span><span id="top-turn-indicator" class="turn-indicator" role="status" hidden></span></span><span id="board-progress"></span></div>
             <div id="board" class="board" role="group" aria-label="Chess board"></div>
-            <div class="board-bottomline"><span id="board-bottom-player"></span><span id="turn-label"></span></div>
+            <div class="board-bottomline"><span class="player-label"><span id="board-bottom-player"></span><span id="bottom-turn-indicator" class="turn-indicator" role="status" hidden></span></span></div>
             <div class="action-row">
               <button class="primary-button" id="hint-button" type="button">✦ &nbsp; Show a hint</button>
               <button class="secondary-button" id="undo-button" type="button" aria-label="Undo move" hidden>↶ &nbsp; Undo</button>

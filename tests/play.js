@@ -42,8 +42,10 @@ try {
   click('#play-mode');
   await waitFor(() => kicker() === 'YOUR BOARD', 'Opening frequencies did not load');
   assert(app.querySelector('#side-pill').textContent === 'PLAYING WHITE', 'White is the default side');
+  assert(!app.querySelector('#bottom-turn-indicator').hidden && app.querySelector('#bottom-turn-indicator').textContent === 'YOUR TURN' && app.querySelector('#top-turn-indicator').hidden, 'The player turn should be highlighted beside White');
   move('c2', 'c3');
   assert(app.querySelector('#catalog-dialog').open && app.querySelector('#catalog-title').textContent === 'Opening line complete!', 'A catalogued endpoint should celebrate completion');
+  assert(app.querySelector('#top-turn-indicator').hidden && app.querySelector('#bottom-turn-indicator').hidden, 'A paused catalog endpoint should not show an active turn');
   click('#catalog-dismiss');
   assert(!app.querySelector('#catalog-dialog').open && !app.querySelector('#catalog-options').hidden, 'Closing the dialog should leave its choices available');
   click('#catalog-options');
@@ -59,7 +61,9 @@ try {
   click('#hint-button');
   assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Hints should be available again after hiding');
   move('e2', 'e4');
+  assert(!app.querySelector('#top-turn-indicator').hidden && app.querySelector('#top-turn-indicator').textContent === 'THINKING' && app.querySelector('#bottom-turn-indicator').hidden, 'The computer turn should be highlighted while it chooses a move');
   await waitFor(() => plies() === '2 PLIES', 'Computer did not reply');
+  assert(!app.querySelector('#bottom-turn-indicator').hidden && app.querySelector('#bottom-turn-indicator').textContent === 'YOUR TURN', 'The turn indicator should return to the player after the reply');
   const game = new Chess();
   game.move('e4');
   const reply = catalogMoves(catalog, game)[0];
@@ -164,6 +168,14 @@ try {
   click('#explore-mode');
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert(plies() === '0 PLIES' && app.querySelector('#training-category').textContent === 'EXPLORE OPENINGS', 'Changing modes must cancel the computer');
+  assert(!app.querySelector('#bottom-turn-indicator').hidden && app.querySelector('#bottom-turn-indicator').getAttribute('aria-label') === 'White: to move', 'Explore should indicate White to move');
+  move('e2', 'e4');
+  assert(!app.querySelector('#top-turn-indicator').hidden && app.querySelector('#top-turn-indicator').getAttribute('aria-label') === 'Black: to move', 'Explore should indicate Black after White moves');
+  click('#flip-button');
+  assert(!app.querySelector('#bottom-turn-indicator').hidden && app.querySelector('#bottom-turn-indicator').getAttribute('aria-label') === 'Black: to move', 'The indicator should follow the side when the board is flipped');
+  click('#undo-button');
+  assert(!app.querySelector('#top-turn-indicator').hidden && app.querySelector('#top-turn-indicator').getAttribute('aria-label') === 'White: to move', 'Undo should update the indicator');
+  click('#flip-button');
   click('#hint-button');
   assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Explore hints should still appear');
   click('#hint-button');
@@ -177,9 +189,12 @@ try {
   await waitFor(() => plies() === '1 PLY', 'Computer should open after restart');
   assert(app.querySelector('[data-square="e4"]').getAttribute('aria-label') === 'e4, white pawn', 'Computer should favor the sampled common opening moves');
   click('#challenge-mode');
+  assert(!app.querySelector('#bottom-turn-indicator').hidden && app.querySelector('#bottom-turn-indicator').textContent === 'YOUR TURN', 'Challenge turns should be highlighted');
   click('#hint-button');
   click('#hint-button');
   assert(app.querySelectorAll('.hint-square').length > 0 && app.querySelector('#status-message').textContent.includes('Practiced'), 'Challenge hints should remain visible when clicked again');
+  click('#flip-button');
+  assert(!app.querySelector('#top-turn-indicator').hidden && app.querySelector('#top-turn-indicator').textContent === 'YOUR TURN', 'Flipping a challenge should keep the player indicator on their side');
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}`;
