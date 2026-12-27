@@ -108,25 +108,29 @@ function loadAppearance() {
       const saved = JSON.parse(stored);
       const theme = $('board-theme');
       const style = $('piece-style');
+      const colors = $('piece-colors');
       if (!saved || !Array.from(theme.options).some((option) => option.value === saved.theme)
-        || (saved.pieces !== 'letters' && !Array.from(style.options).some((option) => option.value === saved.pieces))) {
+        || (saved.pieces !== 'letters' && !Array.from(style.options).some((option) => option.value === saved.pieces))
+        || (saved.pieceColors !== undefined && !Array.from(colors.options).some((option) => option.value === saved.pieceColors))) {
         throw new Error('Invalid appearance settings.');
       }
       theme.value = saved.theme;
       migrated = saved.pieces === 'letters';
       style.value = migrated ? 'classic' : saved.pieces;
+      if (saved.pieceColors !== undefined) colors.value = saved.pieceColors;
     }
   } catch (error) {
     console.error('Unable to read board appearance:', error);
     notice('Saved board appearance is unavailable. Using the default appearance.');
   }
   $('board').dataset.theme = $('board-theme').value;
+  $('board').dataset.pieceColors = $('piece-colors').value;
   if (migrated) saveAppearance();
 }
 
 function saveAppearance() {
   try {
-    localStorage.setItem(appearanceKey, JSON.stringify({ theme: $('board-theme').value, pieces: $('piece-style').value }));
+    localStorage.setItem(appearanceKey, JSON.stringify({ theme: $('board-theme').value, pieces: $('piece-style').value, pieceColors: $('piece-colors').value }));
   } catch (error) {
     console.error('Unable to save board appearance:', error);
     notice('Board appearance could not be saved on this device.');
@@ -135,8 +139,17 @@ function saveAppearance() {
 
 function updateAppearance() {
   $('board').dataset.theme = $('board-theme').value;
+  $('board').dataset.pieceColors = $('piece-colors').value;
   render();
   saveAppearance();
+}
+
+function masteryStar(mastery) {
+  const star = document.createElement('span');
+  star.className = `mastery-star${mastery === 'half' ? ' half' : ''}`;
+  star.textContent = mastery === 'half' ? '☆' : '★';
+  star.setAttribute('aria-label', mastery === 'half' ? 'half-star mastery' : 'full-star mastery');
+  return star;
 }
 
 function renderMenu() {
@@ -146,20 +159,14 @@ function renderMenu() {
   const list = $('opening-list');
   list.replaceChildren();
   for (const item of openings) {
-    const { finishes: count, mastered, masteredVariations } = openingProgress(item);
+    const { finishes: count, mastery, masteredVariations } = openingProgress(item);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'opening-card';
     button.setAttribute('aria-pressed', String(mode === 'challenge' && item.id === opening.id));
     const label = document.createElement('span');
     label.textContent = item.name;
-    if (mastered) {
-      const star = document.createElement('span');
-      star.className = 'mastery-star';
-      star.textContent = ' ★';
-      star.setAttribute('aria-label', ', mastered');
-      label.append(star);
-    }
+    if (mastery) label.append(' ', masteryStar(mastery));
     const detail = document.createElement('small');
     detail.textContent = `${item.tag} · ${count} ${count === 1 ? 'FINISH' : 'FINISHES'} · ${masteredVariations.length}/${variationIds(item).length} LINES`;
     button.append(label, detail);
@@ -375,7 +382,7 @@ function finish() {
     const variation = matchingVariations[0];
     const ids = variationIds(opening);
     const score = scorePractice(turnTimes, mistakes, hintedTurns);
-    progress[opening.id] = recordPractice(previous, score, mistakes, variation.id, ids, false);
+    progress[opening.id] = recordPractice(previous, score, mistakes, hintedTurns, variation.id, ids, false);
     const current = openingProgress(opening);
     saveProgress();
     renderMenu();
@@ -383,9 +390,11 @@ function finish() {
     $('completion-score').textContent = `${score} / 1000`;
     $('completion-details').textContent = `${mistakes} ${mistakes === 1 ? 'retry' : 'retries'} · ${hintedTurns} ${hintedTurns === 1 ? 'hinted turn' : 'hinted turns'}`;
     $('completion-record').textContent = previous.bestScore === null ? 'Your first best score!' : score > previous.bestScore ? 'New personal best!' : `Personal best: ${previous.bestScore}`;
-    $('completion-mastery').textContent = current.mastered
-      ? (previous.mastered ? '★ Opening mastered!' : '★ Opening mastery unlocked!')
-      : `${current.masteredVariations.length} / ${ids.length} variations mastered${mistakes === 0 ? ' — no mistakes on this line!' : ''}`;
+    $('completion-mastery').textContent = current.mastery === 'full'
+      ? (previous.mastery === 'full' ? 'Full-star mastery retained!' : 'Full-star mastery unlocked!')
+      : current.mastery === 'half'
+        ? (previous.mastery === 'half' ? 'Half-star mastery retained. Complete each line without hints for a full star.' : 'Half-star mastery unlocked! Complete each line without hints for a full star.')
+        : `${current.masteredVariations.length} / ${ids.length} variations completed without mistakes${mistakes === 0 && hintedTurns === 0 ? ' — no hints on this line!' : ''}`;
   }
   state = 'complete';
   render();
@@ -500,13 +509,13 @@ function renderBoard(hints) {
         const color = piece.color === 'w' ? 'white-piece' : 'black-piece';
         let glyph;
         const style = $('piece-style').value;
-        if (style === 'modern' || style === 'minimal') {
+        if (style !== 'classic') {
           const namespace = 'http://www.w3.org/2000/svg';
           glyph = document.createElementNS(namespace, 'svg');
           glyph.setAttribute('class', `piece-vector ${color}`);
           glyph.setAttribute('viewBox', '0 0 48 48');
           const shape = document.createElementNS(namespace, 'use');
-          shape.setAttribute('href', `./icons/pieces.svg#${style === 'minimal' ? 'minimal-' : ''}${piece.type}`);
+          shape.setAttribute('href', `./icons/pieces.svg#${style === 'modern' ? '' : `${style}-`}${piece.type}`);
           glyph.append(shape);
         } else {
           glyph = document.createElement('span');
@@ -623,7 +632,15 @@ function renderChallenge(history) {
   $('move-count').textContent = `${done} / ${moveTotal}`;
   $('progress-fill').style.width = `${done / ownMoves * 100}%`;
   $('progress-label').textContent = `${done} / ${moveTotal}`;
-  $('variation-progress').textContent = `${progress.masteredVariations.length} / ${variationIds(opening).length} variations mastered · ${variationsFor(opening).map((variation) => `${variation.name}${progress.masteredVariations.includes(variation.id) ? ' ★' : ''}`).join(' / ')}`;
+  const variationProgress = $('variation-progress');
+  variationProgress.replaceChildren(`${progress.masteredVariations.length} / ${variationIds(opening).length} variations completed without mistakes · `);
+  variationsFor(opening).forEach((variation, index) => {
+    if (index) variationProgress.append(' / ');
+    variationProgress.append(variation.name);
+    if (progress.masteredVariations.includes(variation.id)) {
+      variationProgress.append(' ', masteryStar(progress.unassistedVariations.includes(variation.id) ? 'full' : 'half'));
+    }
+  });
   $('hint-button').disabled = state === 'opponent' || state === 'complete' || state === 'error';
   $('status-kicker').textContent = state === 'complete' ? 'LINE COMPLETE' : state === 'opponent' ? 'THEIR TURN' : state === 'error' ? 'CHALLENGE ERROR' : 'YOUR TURN';
   $('status-title').textContent = state === 'complete' ? 'Nicely played.' : state === 'opponent' ? 'Their move.' : state === 'incorrect' ? 'That move isn’t legal.' : state === 'unsupported' ? 'Outside these practice lines.' : state === 'error' ? 'Unable to continue.' : 'Find your move.';
@@ -758,6 +775,7 @@ $('play-mode').addEventListener('click', () => {
 });
 $('board-theme').addEventListener('change', updateAppearance);
 $('piece-style').addEventListener('change', updateAppearance);
+$('piece-colors').addEventListener('change', updateAppearance);
 $('hint-button').addEventListener('click', () => {
   if (mode === 'challenge' && !hinted) hintedTurns++;
   hinted = mode === 'challenge' ? true : !hinted;

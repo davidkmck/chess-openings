@@ -7,6 +7,19 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+async function waitFor(condition, message) {
+  const deadline = performance.now() + 10000;
+  while (!condition()) {
+    if (performance.now() > deadline) throw new Error(message);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+const key = 'first-move-progress-v1';
+const original = localStorage.getItem(key);
+const frame = document.createElement('iframe');
+frame.hidden = true;
+frame.title = 'Mastery test';
 try {
   assert(openings.length === 20, 'There should be 20 challenges');
   assert(new Set(openings.map((opening) => opening.id)).size === openings.length, 'Challenge IDs must be unique');
@@ -42,17 +55,82 @@ try {
   const ids = ['main', 'alternative'];
   assert(readProgress(4, ids).finishes === 4 && readProgress(4, ids).bestScore === null, 'Legacy finishes are retained');
   const legacy = readProgress({ finishes: 3, bestScore: 900, mastered: true }, ids);
-  assert(legacy.masteredVariations.join() === 'main' && !legacy.mastered, 'Previous mastery credits only the original line');
+  assert(legacy.masteredVariations.join() === 'main' && legacy.mastery === null, 'Previous mastery credits only the original line');
   assert(readProgress({ mastered: true }, ids, false).masteredVariations.length === 0, 'Changed lines cannot inherit old mastery');
-  const first = recordPractice(4, 800, 0, 'main', ids);
-  assert(first.finishes === 5 && first.bestScore === 800 && !readProgress(first, ids).mastered, 'One perfect variation is not opening mastery');
-  const lower = recordPractice(first, 700, 1, 'alternative', ids);
-  assert(lower.finishes === 6 && lower.bestScore === 800 && !readProgress(lower, ids).mastered, 'A retry cannot master the variation');
-  const improved = recordPractice(lower, 900, 0, 'alternative', ids);
-  assert(improved.bestScore === 900 && readProgress(improved, ids).mastered, 'All perfect variations unlock mastery');
-  assert(readProgress(recordPractice(improved, 600, 1, 'main', ids), ids).mastered, 'Mastery persists after a retry');
+  const oldMastery = { finishes: 4, bestScore: 950, masteredVariations: ids };
+  assert(readProgress(oldMastery, ids).mastery === 'half' && readProgress(oldMastery, ids).unassistedVariations.length === 0, 'Earlier mastery counts as half because hint use is unknown');
+  const first = recordPractice(4, 800, 0, 0, 'main', ids);
+  assert(first.finishes === 5 && first.bestScore === 800 && readProgress(first, ids).mastery === null, 'One perfect variation is not opening mastery');
+  const lower = recordPractice(first, 700, 1, 0, 'alternative', ids);
+  assert(lower.finishes === 6 && lower.bestScore === 800 && readProgress(lower, ids).mastery === null, 'A retry cannot master the variation even without hints');
+  const assisted = recordPractice(lower, 900, 0, 1, 'alternative', ids);
+  assert(assisted.bestScore === 900 && readProgress(assisted, ids).mastery === 'half', 'Finishing every variation without mistakes earns half mastery if hints were used');
+  const improved = recordPractice(assisted, 850, 0, 0, 'alternative', ids);
+  assert(readProgress(improved, ids).mastery === 'full', 'Completing both variations without mistakes or hints unlocks full mastery');
+  assert(readProgress(recordPractice(improved, 600, 1, 1, 'main', ids), ids).mastery === 'full', 'Later retries and hints do not remove full mastery');
+  const oldOneImproved = recordPractice(oldMastery, 800, 0, 0, 'main', ids);
+  assert(readProgress(oldOneImproved, ids).mastery === 'half', 'One unassisted replay does not upgrade the whole opening');
+  assert(readProgress(recordPractice(oldOneImproved, 800, 0, 0, 'alternative', ids), ids).mastery === 'full', 'Replaying all old lines without hints upgrades legacy mastery');
+  assert(readProgress({ unassistedVariations: ids }, ids).mastery === null, 'Unassisted entries cannot create mastery without completed variations');
+
+  localStorage.setItem(key, JSON.stringify({ 'queens-gambit': oldMastery }));
+  const loaded = new Promise((resolve, reject) => {
+    frame.onload = resolve;
+    frame.onerror = reject;
+  });
+  frame.src = '../index.html';
+  document.body.append(frame);
+  await loaded;
+  const app = frame.contentDocument;
+  await waitFor(() => !app.querySelector('#hint-button').disabled, 'Catalog did not load');
+  const nativeTimeout = frame.contentWindow.setTimeout.bind(frame.contentWindow);
+  frame.contentWindow.setTimeout = (callback, delay, ...args) => nativeTimeout(callback, delay === 450 ? 0 : delay, ...args);
+  const click = (selector) => app.querySelector(selector).click();
+  const card = (name) => [...app.querySelectorAll('.opening-card')].find((item) => item.textContent.includes(name));
+  assert(card("Queen's Gambit").querySelector('.mastery-star.half'), 'Legacy mastery should display a half star');
+  assert(!card('Italian Game').querySelector('.mastery-star'), 'An unpracticed opening should not display a star');
+  click('#challenge-mode');
+  async function complete(variation, hint) {
+    for (let i = 0; i < variation.moves.length; i += 2) {
+      if (hint && i === 0) click('#hint-button');
+      const [from, to] = variation.moves[i];
+      click(`[data-square="${from}"]`);
+      click(`[data-square="${to}"]`);
+      await waitFor(() => app.querySelector('#completion-dialog').open || !app.querySelector('#hint-button').disabled, 'Challenge did not advance');
+    }
+    assert(app.querySelector('#completion-dialog').open, 'Completing a line should show the result');
+  }
+  const [main, alternative] = variationsFor(openings[0]);
+  await complete(main, true);
+  assert(!card('Italian Game').querySelector('.mastery-star'), 'One completed line should not unlock an opening star');
+  assert(app.querySelector('#variation-progress .mastery-star.half'), 'A hinted line should display half-star progress');
+  click('#completion-replay');
+  await complete(alternative, false);
+  assert(card('Italian Game').querySelector('.mastery-star.half'), 'Mixed hinted and unassisted lines should display a half star');
+  assert(card('Italian Game').querySelector('.mastery-star').getAttribute('aria-label') === 'half-star mastery', 'The half star should have an accessible label');
+  assert(app.querySelector('#completion-mastery').textContent.includes('Half-star mastery unlocked'), 'Completion should explain half-star mastery');
+  click('#completion-replay');
+  await complete(main, false);
+  assert(card('Italian Game').querySelector('.mastery-star:not(.half)'), 'Unassisted replays of both lines should display a full star');
+  assert(card('Italian Game').querySelector('.mastery-star').getAttribute('aria-label') === 'full-star mastery', 'The full star should have an accessible label');
+  assert(app.querySelector('#completion-mastery').textContent.includes('Full-star mastery unlocked'), 'Completion should celebrate a full-star upgrade');
+  const stored = JSON.parse(localStorage.getItem(key));
+  assert(readProgress(stored.italian, ids).mastery === 'full' && stored.italian.finishes === 3, 'Full mastery and finish count should persist');
+  assert(readProgress(stored['queens-gambit'], ids).mastery === 'half' && stored['queens-gambit'].bestScore === 950, 'Saving new progress should preserve older records as half mastery');
+  const reloaded = new Promise((resolve, reject) => {
+    frame.onload = resolve;
+    frame.onerror = reject;
+  });
+  frame.contentWindow.location.reload();
+  await reloaded;
+  await waitFor(() => !frame.contentDocument.querySelector('#hint-button').disabled, 'Catalog did not reload');
+  assert([...frame.contentDocument.querySelectorAll('.opening-card')].find((item) => item.textContent.includes('Italian Game')).querySelector('.mastery-star:not(.half)'), 'The full star should survive a reload');
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}`;
   console.error(error);
+} finally {
+  frame.remove();
+  if (original === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, original);
 }

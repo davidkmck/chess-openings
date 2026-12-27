@@ -35,28 +35,33 @@ try {
   };
   assert(app.querySelector('#board').dataset.theme === 'sage', 'The existing board theme should remain the default');
   assert(app.querySelector('#piece-style').value === 'classic', 'The existing pieces should remain the default');
+  assert(app.querySelector('#piece-colors').value === 'standard', 'The existing piece colors should remain the default');
   app.querySelector('#explore-mode').click();
   app.querySelector('[data-square="e2"]').click();
   app.querySelector('[data-square="e4"]').click();
   app.querySelector('#hint-button').click();
   assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Catalog hints should be available');
   const colors = new Set([frame.contentWindow.getComputedStyle(app.querySelector('.square.light')).backgroundColor]);
-  for (const theme of ['wood', 'blue', 'slate']) {
+  for (const theme of ['wood', 'blue', 'slate', 'amber', 'plum']) {
     change('#board-theme', theme);
     colors.add(frame.contentWindow.getComputedStyle(app.querySelector('.square.light')).backgroundColor);
   }
-  assert(colors.size === 4, 'Each board theme should have a distinct color');
+  assert(colors.size === 6, 'Each board theme should have a distinct color');
   change('#board-theme', 'blue');
   change('#piece-style', 'modern');
+  const defaultBlack = frame.contentWindow.getComputedStyle(app.querySelector('[data-square="e8"] .black-piece')).color;
+  change('#piece-colors', 'burgundy');
+  const burgundyBlack = frame.contentWindow.getComputedStyle(app.querySelector('[data-square="e8"] .black-piece')).color;
+  assert(defaultBlack !== burgundyBlack, 'The burgundy palette should change the piece color');
   assert(app.querySelector('#board').dataset.theme === 'blue', 'Board color should change immediately');
   assert(app.querySelector('#board-progress').textContent === '1 PLY', 'Changing appearance must not restart the game');
   assert(app.querySelectorAll('.hint-arrows line').length > 0, 'Changing appearance must preserve hints');
   assert(app.querySelectorAll('.piece-vector use').length === 32, 'Modern pieces should render for both sides');
   assert(app.querySelector('[data-square="e4"]').getAttribute('aria-label') === 'e4, white pawn', 'Piece labels should remain accessible');
   const saved = JSON.parse(localStorage.getItem(key));
-  assert(saved.theme === 'blue' && saved.pieces === 'modern', 'Both appearance choices should be saved');
+  assert(saved.theme === 'blue' && saved.pieces === 'modern' && saved.pieceColors === 'burgundy', 'All appearance choices should be saved');
   app = await load();
-  assert(app.querySelector('#board-theme').value === 'blue' && app.querySelector('#piece-style').value === 'modern', 'Appearance should survive reload');
+  assert(app.querySelector('#board-theme').value === 'blue' && app.querySelector('#piece-style').value === 'modern' && app.querySelector('#piece-colors').value === 'burgundy', 'Appearance should survive reload');
   assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#k', 'Saved modern pieces should render after reload');
   change('#piece-style', 'minimal');
   assert(app.querySelectorAll('.piece-vector use').length === 32, 'Minimal pieces should render for both sides');
@@ -66,12 +71,37 @@ try {
   app.querySelector('#explore-mode').click();
   app.querySelector('#flip-button').click();
   assert(app.querySelector('[data-square="e1"] use').getAttribute('href') === './icons/pieces.svg#minimal-k', 'Flipping must retain piece appearance');
+  const response = await fetch('../icons/pieces.svg');
+  if (!response.ok) throw new Error(`Piece artwork request failed: ${response.status}`);
+  const sprite = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+  assert(!sprite.querySelector('parsererror'), 'Piece artwork should be valid SVG');
+  for (const style of ['geometric', 'rounded']) {
+    change('#piece-style', style);
+    assert(app.querySelectorAll('.piece-vector use').length === 32, `${style} pieces should render for both sides`);
+    for (const [square, type] of [['e1', 'k'], ['d1', 'q'], ['a1', 'r'], ['c1', 'b'], ['b1', 'n'], ['a2', 'p']]) {
+      assert(sprite.getElementById(`${style}-${type}`), `${style} ${type} artwork should exist`);
+      assert(app.querySelector(`[data-square="${square}"] use`).getAttribute('href') === `./icons/pieces.svg#${style}-${type}`, `${style} should use its own ${type} artwork`);
+    }
+  }
+  change('#board-theme', 'plum');
+  change('#piece-colors', 'navy');
+  assert(frame.contentWindow.getComputedStyle(app.querySelector('[data-square="e8"] .black-piece')).color !== burgundyBlack, 'The navy palette should have a distinct piece color');
+  app = await load();
+  assert(app.querySelector('#board-theme').value === 'plum' && app.querySelector('#piece-style').value === 'rounded' && app.querySelector('#piece-colors').value === 'navy', 'New appearance choices should survive reload');
+  change('#piece-style', 'classic');
+  assert(frame.contentWindow.getComputedStyle(app.querySelector('[data-square="e8"] .black-piece')).color === 'rgb(24, 62, 104)', 'Piece colors should also apply to classic pieces');
+  localStorage.setItem(key, '{"theme":"blue","pieces":"modern"}');
+  app = await load();
+  assert(app.querySelector('#board-theme').value === 'blue' && app.querySelector('#piece-style').value === 'modern' && app.querySelector('#piece-colors').value === 'standard', 'Older saved appearance should retain its style and use standard colors');
   localStorage.setItem(key, '{"theme":"wood","pieces":"letters"}');
   app = await load();
   assert(app.querySelector('#board-theme').value === 'wood' && app.querySelector('#piece-style').value === 'classic', 'Retired letter pieces should become classic without changing the board theme');
   assert(JSON.parse(localStorage.getItem(key)).pieces === 'classic', 'The migrated piece selection should be saved');
   assert(app.querySelector('[data-square="e1"] .piece').textContent === '♔', 'Migrated pieces should render as classic');
   assert(!app.querySelector('#piece-style option[value="letters"]'), 'Letter pieces should not be offered');
+  localStorage.setItem(key, '{"theme":"wood","pieces":"modern","pieceColors":"invalid"}');
+  app = await load();
+  assert(app.querySelector('#piece-colors').value === 'standard' && !app.querySelector('#app-notice').hidden, 'Invalid piece colors should be reported and use defaults');
   localStorage.setItem(key, '{"theme":"invalid","pieces":"modern"}');
   app = await load();
   assert(app.querySelector('#board-theme').value === 'sage' && app.querySelector('#piece-style').value === 'classic', 'Invalid saved settings should use defaults');

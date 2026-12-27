@@ -2,19 +2,19 @@
 
 A small, phone-first, offline chess opening trainer. Open the menu to choose a mode:
 
-- **Opening challenges:** practice two curated variations for each of 20 openings as White or Black. Choose between the supported moves as you play. Finishes and personal best scores are saved on this device. A star marks an opening once you complete every supported variation without a mistake; hints do not prevent mastery.
+- **Opening challenges:** practice two curated variations for each of 20 openings as White or Black. Choose between the supported moves as you play. Finishes and personal best scores are saved on this device. Complete every variation without mistakes for a half star; complete each one without mistakes or hints for a full star.
 - **Explore openings:** move both sides freely. The app enforces legal moves, identifies catalogued positions (including transpositions), and tells you when a position is no longer in the catalog. Show hints to see arrows and notation for catalogued next moves, or undo to return to a previous position. An uncatalogued move is not necessarily a bad move.
 - **Play openings** (the default): play one side while the computer chooses among catalogued continuations. During the first three moves, it favors moves observed more often in a sample of Lichess games; later or unseen move sequences use equal odds. Every catalogued move remains possible. Flip the board to switch sides immediately; the player always controls the pieces at the bottom. Legal moves outside the catalog are allowed. When no catalogued continuation exists, restart, undo, or continue against the offline chess engine. The engine's search depth can be set to 1 or 2 plies (individual moves). Undo keeps the engine active until restart; undo takes back through your last move. A completed game shows its result, with a special celebration when you win by checkmate.
 
 Use the flip button to view the board from either side in all modes. A highlighted indicator shows whose turn it is beside the board. During catalog play, the computer picks a catalogued move without evaluating its strength. The optional engine uses a shallow material and positioning evaluation; it is a basic opponent, not a full-strength chess engine. In Explore and catalog play, toggle hints to show or hide catalogued moves; hints are unavailable once engine play starts.
 
-Open **Menu → Board appearance** to choose a board color and classic, modern, or minimal pieces. Appearance is saved on this device and works offline. On desktop in landscape, the board scales to fit the window height.
+Open **Menu → Board appearance** to choose board colors, piece styles, and piece colors independently. Appearance is saved on this device and works offline. On desktop in landscape, the board scales to fit the window height.
 
 ### Challenge scoring
 
 Complete a variation to earn 700 points plus up to 300 speed points. Each move earns full speed credit immediately, falling linearly to zero at 30 seconds; the score uses the average across your moves. Each illegal attempt costs 50 points, and using a hint costs 12.5 points once per turn (one quarter of a retry). A legal move outside the practiced variations is not played or penalized as a retry: it may be perfectly good, but is not part of this exercise. Scores are rounded and cannot go below zero. Only your turns are timed; the clock pauses while the app is backgrounded or the computer moves.
 
-Existing finish counts and best scores are preserved. A previous mistake-free completion counts toward the original variation, except for the King's Gambit, whose original line was extended to include the follow-up to the knight sacrifice. The opening star now requires completing both supported variations without mistakes.
+Existing finish counts and best scores are preserved. Previous mistake-free variation completions count toward a half star, since their hint use was not recorded. Complete each variation again without mistakes or hints to earn a full star. Older single-line mastery counts toward the original variation, except for the King's Gambit, whose original line was extended to include the follow-up to the knight sacrifice. Once earned, mastery is retained after later retries or hints.
 
 ## Run locally
 

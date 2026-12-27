@@ -5,26 +5,36 @@ export function scorePractice(turnTimes, retries, hintedTurns) {
 
 export function readProgress(value, variationIds, legacyMain = true) {
   if (Number.isSafeInteger(value) && value >= 0) {
-    return { finishes: value, bestScore: null, masteredVariations: [], mastered: false };
+    return { finishes: value, bestScore: null, masteredVariations: [], unassistedVariations: [], mastery: null };
   }
   const masteredVariations = Array.isArray(value?.masteredVariations)
     ? [...new Set(value.masteredVariations.filter((id) => variationIds.includes(id)))]
     : value?.mastered === true && legacyMain && variationIds.includes('main') ? ['main'] : [];
+  const unassistedVariations = Array.isArray(value?.unassistedVariations)
+    ? [...new Set(value.unassistedVariations.filter((id) => masteredVariations.includes(id)))]
+    : [];
+  const allMastered = variationIds.length > 0 && variationIds.every((id) => masteredVariations.includes(id));
   return {
     finishes: Number.isSafeInteger(value?.finishes) && value.finishes >= 0 ? value.finishes : 0,
     bestScore: Number.isInteger(value?.bestScore) && value.bestScore >= 0 && value.bestScore <= 1000 ? value.bestScore : null,
     masteredVariations,
-    mastered: variationIds.length > 0 && variationIds.every((id) => masteredVariations.includes(id))
+    unassistedVariations,
+    mastery: allMastered ? (variationIds.every((id) => unassistedVariations.includes(id)) ? 'full' : 'half') : null
   };
 }
 
-export function recordPractice(value, score, retries, variationId, variationIds, legacyMain = true) {
+export function recordPractice(value, score, retries, hintedTurns, variationId, variationIds, legacyMain = true) {
   const previous = readProgress(value, variationIds, legacyMain);
   const masteredVariations = [...previous.masteredVariations];
-  if (retries === 0 && !masteredVariations.includes(variationId)) masteredVariations.push(variationId);
+  const unassistedVariations = [...previous.unassistedVariations];
+  if (retries === 0) {
+    if (!masteredVariations.includes(variationId)) masteredVariations.push(variationId);
+    if (hintedTurns === 0 && !unassistedVariations.includes(variationId)) unassistedVariations.push(variationId);
+  }
   return {
     finishes: previous.finishes + 1,
     bestScore: previous.bestScore === null ? score : Math.max(previous.bestScore, score),
-    masteredVariations
+    masteredVariations,
+    unassistedVariations
   };
 }
