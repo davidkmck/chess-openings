@@ -8,7 +8,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .app-shell { max-width: 1160px; margin: auto; padding: 0 28px 40px; }
 .topbar { height: 74px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dcdfd5; }
 .brand { display: flex; align-items: center; gap: 9px; color: #203b2e; text-decoration: none; font: bold 25px/1 Georgia, serif; letter-spacing: -1.5px; }
-.brand-mark { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #d7e5b3; color: #244734; font: 30px/1 Georgia, serif; }
+.brand-mark { display: block; width: 40px; height: 40px; border-radius: 6px; }
 .brand-accent { color: #8c9f61; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .menu { position: relative; z-index: 5; }
@@ -104,6 +104,9 @@ button:disabled { opacity: .5; cursor: default; }
 .catalog-action { margin-top: 12px; }
 .engine-settings { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 16px; color: #647d67; font-size: 12px; }
 .engine-settings select { min-height: 40px; padding: 0 8px; border: 1px solid #dce5d8; border-radius: 4px; background: #fffefa; color: #294a37; font: inherit; font-size: 16px; }
+.challenge-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 16px; color: #647d67; font-size: 12px; }
+.challenge-controls small { grid-column: 1 / -1; }
+.challenge-controls select, .playback-source select { min-width: 0; min-height: 40px; padding: 0 8px; border: 1px solid #dce5d8; border-radius: 4px; background: #fffefa; color: #294a37; font: inherit; font-size: 16px; }
 .move-section { margin-top: 24px; }
 .move-heading { display: flex; justify-content: space-between; color: #96a598; padding-bottom: 11px; border-bottom: 1px solid #dfe7dd; }
 .move-history { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
@@ -114,6 +117,21 @@ button:disabled { opacity: .5; cursor: default; }
 dialog { max-width: calc(100vw - 32px); padding: 24px; border: 1px solid #dce5d8; border-radius: 7px; color: #294a37; background: #fffefa; }
 dialog::backdrop { background: #17292299; }
 dialog h2 { margin-bottom: 18px; font-size: 24px; }
+.playback-dialog { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+.playback-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.playback-heading h2 { margin: 0; }
+.playback-source { display: grid; gap: 6px; margin: 16px 0; color: #647d67; font-size: 12px; }
+.playback-source p { margin: 0; }
+.playback-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px); gap: 16px; margin-top: 16px; }
+.playback-board .square { cursor: default; }
+.playback-board .piece { font-size: clamp(20px, 4vw, 52px); }
+.playback-details { min-width: 0; }
+.playback-details p { color: #647d67; font-size: 13px; }
+.playback-notation { display: flex; flex-wrap: wrap; align-content: start; gap: 5px; max-height: 320px; overflow-y: auto; }
+.playback-notation button { padding: 5px 7px; border: 1px solid transparent; border-radius: 3px; background: #e9eee5; color: #294a37; }
+.playback-notation button[aria-current="true"] { border-color: #315940; background: #d7e5b3; }
+.playback-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.playback-controls button { min-width: 48px; }
 .promotion-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .promotion-options button, .cancel-button { min-height: 44px; padding: 0 12px; border: 1px solid #dce5d8; border-radius: 4px; background: #edf3e6; color: #294a37; }
 .cancel-button { margin-top: 12px; background: transparent; }
@@ -148,7 +166,7 @@ dialog h2 { margin-bottom: 18px; font-size: 24px; }
   .app-shell { padding: 0 12px 32px; }
   .topbar { height: 59px; }
   .brand { font-size: 21px; }
-  .brand-mark { width: 34px; height: 34px; font-size: 26px; }
+  .brand-mark { width: 34px; height: 34px; }
   .workspace { padding-top: 14px; }
   .training-header { margin-bottom: 12px; }
   .board-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
@@ -156,10 +174,50 @@ dialog h2 { margin-bottom: 18px; font-size: 24px; }
   .board { border-width: 4px; }
   .piece { font-size: clamp(28px, 9.5vw, 62px); }
   .action-row { gap: 6px; }
+  .action-row { flex-wrap: wrap; }
+  .playback-layout { grid-template-columns: minmax(0, 1fr); }
+  .playback-board { width: min(100%, 480px); margin: auto; }
+  .playback-board .piece { font-size: clamp(20px, 8vw, 48px); }
+  .playback-notation { max-height: 100px; }
   .primary-button, .secondary-button { min-width: 0; padding: 0 8px; }
   .icon-button { flex: 0 0 44px; }
   .coach { padding-top: 0; }
   .coach-content { padding: 16px; }
   .coach h2 { font-size: 21px; }
   .coach-footnote { margin-top: 20px; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .topbar { height: 52px; }
+  .workspace { padding-top: 8px; }
+  .training-header { margin-bottom: 8px; }
+  .board-layout { gap: 10px; }
+  .board-topline { margin-bottom: 5px; }
+  .board-bottomline { margin-top: 6px; }
+  .action-row { margin-top: 8px; }
+  .coach-title { padding: 8px 12px; }
+  .coach-content { padding: 12px; }
+  .status-kicker { margin-bottom: 5px; }
+  .coach h2 { font-size: 19px; margin-bottom: 6px; }
+  #status-message { line-height: 1.4; }
+  .challenge-controls {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    grid-template-areas: 'track-label line-label' 'track line' 'note note';
+    gap: 4px 8px;
+    margin-bottom: 10px;
+  }
+  .challenge-controls label[for="challenge-track"] { grid-area: track-label; }
+  .challenge-controls label[for="challenge-line"] { grid-area: line-label; }
+  #challenge-track { grid-area: track; }
+  #challenge-line { grid-area: line; }
+  .challenge-controls small { grid-area: note; }
+  #challenge-progress { margin-top: 12px; }
+  .move-section { margin-top: 16px; }
+  .playback-dialog { padding: 14px; }
+  .playback-source { gap: 4px; margin: 8px 0; }
+  .playback-layout { gap: 8px; margin-top: 8px; }
+  .playback-board { width: min(100%, 480px, max(160px, calc(100vh - 350px))); }
+  .playback-details p { margin-bottom: 6px; }
+  .playback-notation { max-height: 56px; }
+  .playback-controls { gap: 4px; margin-top: 8px; }
+  .playback-controls button { min-width: 44px; padding: 0 4px; }
 }

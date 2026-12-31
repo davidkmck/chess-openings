@@ -112,6 +112,9 @@ try {
   frame.hidden = false;
   frame.style.cssText = 'position: fixed; visibility: hidden; border: 0; width: 1024px; height: 600px';
   await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(resolve));
+  const brandIcon = app.querySelector('.brand-mark');
+  await brandIcon.decode();
+  assert(brandIcon.getBoundingClientRect().width === 40, 'The app icon should fit the desktop header');
   const board = app.querySelector('#board').getBoundingClientRect();
   const actions = app.querySelector('.action-row').getBoundingClientRect();
   const piece = app.querySelector('.piece').getBoundingClientRect();
@@ -128,6 +131,27 @@ try {
   frame.style.height = '844px';
   await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(resolve));
   assert(app.querySelector('#board').getBoundingClientRect().width > 350, 'The phone board should continue to use the available width');
+  assert(brandIcon.getBoundingClientRect().width === 34, 'The app icon should fit the phone header');
+  frame.style.width = '375px';
+  frame.style.height = '667px';
+  app.querySelector('#challenge-mode').click();
+  await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(resolve));
+  const track = app.querySelector('#challenge-track').getBoundingClientRect();
+  const line = app.querySelector('#challenge-line').getBoundingClientRect();
+  assert(track.bottom <= frame.contentWindow.innerHeight && line.bottom <= frame.contentWindow.innerHeight, 'Challenge choices should fit a short portrait viewport without scrolling');
+  assert(Math.abs(track.top - line.top) < 1 && track.height >= 40 && line.height >= 40, 'Portrait challenge choices should remain usable side by side');
+  assert(app.querySelector('#board').getBoundingClientRect().width >= 330, 'The compact layout should preserve the playable board size');
+  app.querySelector('#playback-button').click();
+  const source = app.querySelector('#playback-source');
+  source.value = '0';
+  source.dispatchEvent(new frame.contentWindow.Event('change', { bubbles: true }));
+  frame.style.width = '320px';
+  frame.style.height = '568px';
+  await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(resolve));
+  const dialog = app.querySelector('#playback-dialog').getBoundingClientRect();
+  const playbackButtons = [...app.querySelectorAll('.playback-controls button')].map((button) => button.getBoundingClientRect());
+  assert(playbackButtons.every((button) => button.bottom <= dialog.bottom && button.height >= 44), 'Playback controls should fit and remain touch-sized on a small portrait screen');
+  assert(app.documentElement.scrollWidth <= app.documentElement.clientWidth, 'The portrait layout should not overflow horizontally');
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}`;

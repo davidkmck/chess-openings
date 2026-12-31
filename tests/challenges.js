@@ -35,9 +35,7 @@ try {
       for (const [index, [from, to, san, note]] of variation.moves.entries()) {
         const move = game.move({ from, to });
         assert(move.san === san, `${opening.name}: expected ${san}, got ${move.san}`);
-        if (index % 2 === (opening.color === 'w' ? 0 : 1)) {
-          assert(Boolean(note), `${opening.name}: user moves need a hint`);
-        }
+        assert(Boolean(note), `${opening.name}: both sides need a hint`);
       }
     }
     for (let i = 0; i < variations.length; i++) {
@@ -46,7 +44,6 @@ try {
         const b = variations[j].moves;
         const difference = a.findIndex((move, index) => b[index] && (move[0] !== b[index][0] || move[1] !== b[index][1]));
         assert(difference >= 0, `${opening.name}: variations must not be identical or prefixes`);
-        assert(difference % 2 === (opening.color === 'w' ? 0 : 1), `${opening.name}: variation must be selectable by the player`);
       }
     }
   }
@@ -76,7 +73,14 @@ try {
   assert(readProgress(recordPractice(oldOneImproved, 800, 0, 0, 'alternative', ids), ids).mastery === 'full', 'Replaying all old lines without hints upgrades legacy mastery');
   assert(readProgress({ unassistedVariations: ids }, ids).mastery === null, 'Unassisted entries cannot create mastery without completed variations');
 
-  localStorage.setItem(key, JSON.stringify({ 'queens-gambit': oldMastery }));
+  localStorage.setItem(key, JSON.stringify({
+    'queens-gambit': oldMastery,
+    sicilian: {
+      finishes: 3,
+      masteredVariations: ['main', 'alternative', 'taimanov'],
+      unassistedVariations: ['main', 'alternative', 'taimanov']
+    }
+  }));
   const loaded = new Promise((resolve, reject) => {
     frame.onload = resolve;
     frame.onerror = reject;
@@ -90,12 +94,18 @@ try {
   frame.contentWindow.setTimeout = (callback, delay, ...args) => nativeTimeout(callback, delay === 450 ? 0 : delay, ...args);
   const click = (selector) => app.querySelector(selector).click();
   const card = (name) => [...app.querySelectorAll('.opening-card')].find((item) => item.textContent.includes(name));
-  assert(card("Queen's Gambit").querySelector('.mastery-star.half'), 'Legacy mastery should display a half star');
+  assert(!card("Queen's Gambit").querySelector('.mastery-star'), 'New required lines should make the old star incomplete');
+  assert(card("Queen's Gambit").textContent.includes('PLAY 2/'), 'Legacy line credit should remain visible');
   assert(!card('Italian Game').querySelector('.mastery-star'), 'An unpracticed opening should not display a star');
   click('#challenge-mode');
-  async function complete(variation, hint) {
-    for (let i = 0; i < variation.moves.length; i += 2) {
-      if (hint && i === 0) click('#hint-button');
+  async function complete(variation, color, hint) {
+    if (app.querySelector('#completion-dialog').open) click('#completion-dismiss');
+    const selector = app.querySelector('#challenge-line');
+    selector.value = variation.id;
+    selector.dispatchEvent(new frame.contentWindow.Event('change', { bubbles: true }));
+    await waitFor(() => !app.querySelector('#hint-button').disabled, 'Challenge did not start');
+    for (let i = color === 'w' ? 0 : 1; i < variation.moves.length; i += 2) {
+      if (hint && i < 2) click('#hint-button');
       const [from, to] = variation.moves[i];
       click(`[data-square="${from}"]`);
       click(`[data-square="${to}"]`);
@@ -103,22 +113,30 @@ try {
     }
     assert(app.querySelector('#completion-dialog').open, 'Completing a line should show the result');
   }
-  const [main, alternative] = variationsFor(openings[0]);
-  await complete(main, true);
+  const lines = variationsFor(openings[0]);
+  const [main, ...otherLines] = lines;
+  await complete(main, 'w', true);
   assert(!card('Italian Game').querySelector('.mastery-star'), 'One completed line should not unlock an opening star');
   assert(app.querySelector('#variation-progress .mastery-star.half'), 'A hinted line should display half-star progress');
-  click('#completion-replay');
-  await complete(alternative, false);
+  for (const variation of otherLines) await complete(variation, 'w', false);
   assert(card('Italian Game').querySelector('.mastery-star.half'), 'Mixed hinted and unassisted lines should display a half star');
-  assert(card('Italian Game').querySelector('.mastery-star').getAttribute('aria-label') === 'half-star mastery', 'The half star should have an accessible label');
+  assert(card('Italian Game').querySelector('.mastery-star').getAttribute('aria-label') === 'Play half-star mastery', 'The half star should identify its track');
   assert(app.querySelector('#completion-mastery').textContent.includes('Half-star mastery unlocked'), 'Completion should explain half-star mastery');
-  click('#completion-replay');
-  await complete(main, false);
+  await complete(main, 'w', false);
   assert(card('Italian Game').querySelector('.mastery-star:not(.half)'), 'Unassisted replays of both lines should display a full star');
-  assert(card('Italian Game').querySelector('.mastery-star').getAttribute('aria-label') === 'full-star mastery', 'The full star should have an accessible label');
+  assert(card('Italian Game').querySelector('.mastery-star').getAttribute('aria-label') === 'Play full-star mastery', 'The full star should identify its track');
   assert(app.querySelector('#completion-mastery').textContent.includes('Full-star mastery unlocked'), 'Completion should celebrate a full-star upgrade');
+  click('#completion-dismiss');
+  const track = app.querySelector('#challenge-track');
+  track.value = 'face';
+  track.dispatchEvent(new frame.contentWindow.Event('change', { bubbles: true }));
+  for (const variation of lines) await complete(variation, 'b', false);
+  assert(card('Italian Game').querySelector('[aria-label="Face full-star mastery"]'), 'Facing the opening should earn a separate star');
+  assert(card('Italian Game').querySelector('[aria-label="Play full-star mastery"]'), 'Facing the opening must preserve the play star');
   const stored = JSON.parse(localStorage.getItem(key));
-  assert(readProgress(stored.italian, ids).mastery === 'full' && stored.italian.finishes === 3, 'Full mastery and finish count should persist');
+  assert(readProgress(stored.italian, lines.map((line) => line.id)).mastery === 'full' && stored.italian.finishes === lines.length + 1, 'Play mastery and finish count should persist');
+  assert(readProgress(stored.italian.face, lines.map((line) => line.id)).mastery === 'full'
+    && stored.italian.face.finishes === lines.length, 'Face mastery and finish count should persist independently');
   assert(readProgress(stored['queens-gambit'], ids).mastery === 'half' && stored['queens-gambit'].bestScore === 950, 'Saving new progress should preserve older records as half mastery');
   const reloaded = new Promise((resolve, reject) => {
     frame.onload = resolve;
@@ -130,6 +148,19 @@ try {
     frame.contentWindow.performance.getEntriesByType('resource').some((entry) => entry.name.endsWith(path) && entry.responseEnd > 0)
   ), 'Opening data did not reload');
   assert([...frame.contentDocument.querySelectorAll('.opening-card')].find((item) => item.textContent.includes('Italian Game')).querySelector('.mastery-star:not(.half)'), 'The full star should survive a reload');
+  assert(frame.contentDocument.querySelector('#challenge-track').value === 'face', 'The selected track should survive a reload');
+  assert([...frame.contentDocument.querySelectorAll('.opening-card')].find((item) => item.textContent.includes('Italian Game')).querySelector('[aria-label="Face full-star mastery"]'), 'The face star should survive a reload');
+  const restoredApp = frame.contentDocument;
+  [...restoredApp.querySelectorAll('.opening-card')].find((item) => item.textContent.includes('Sicilian Defense')).click();
+  const restoredTrack = restoredApp.querySelector('#challenge-track');
+  restoredTrack.value = 'play';
+  restoredTrack.dispatchEvent(new frame.contentWindow.Event('change', { bubbles: true }));
+  await waitFor(() => !restoredApp.querySelector('#hint-button').disabled, 'Sicilian challenge did not start');
+  restoredApp.querySelector('[data-square="c7"]').click();
+  restoredApp.querySelector('[data-square="c5"]').click();
+  await waitFor(() => !restoredApp.querySelector('#hint-button').disabled, 'Sicilian opponent did not respond');
+  assert(restoredApp.querySelector('[data-square="c3"]').getAttribute('aria-label') === 'c3, white pawn',
+    'The computer should prioritize the unfinished Alapin opponent response');
   document.querySelector('#result').textContent = 'PASS';
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}`;

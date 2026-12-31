@@ -14,7 +14,7 @@
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="./" aria-label="PrimeMover home"><span class="brand-mark">♞</span><span>Prime<span class="brand-accent">Mover</span></span></a>
+        <a class="brand" href="./" aria-label="PrimeMover home"><img class="brand-mark" src="./icon-192.png" alt="" width="40" height="40"><span>Prime<span class="brand-accent">Mover</span></span></a>
         <div class="top-actions">
           <button class="install-button" id="install-button" hidden>Install</button>
           <details class="menu" id="menu">
@@ -69,6 +69,7 @@
             <div class="action-row">
               <button class="primary-button" id="hint-button" type="button">✦ &nbsp; Show a hint</button>
               <button class="secondary-button" id="undo-button" type="button" aria-label="Undo move" hidden>↶ &nbsp; Undo</button>
+              <button class="secondary-button" id="playback-button" type="button" aria-haspopup="dialog">Playback</button>
               <button class="secondary-button icon-button" id="flip-button" type="button" aria-label="Flip board" title="Flip board">⇅</button>
               <button class="secondary-button icon-button" id="restart-button" type="button" aria-label="Restart" title="Restart">↺</button>
             </div>
@@ -78,6 +79,13 @@
             <div class="coach-card" aria-live="polite">
               <div class="coach-title"><span>✳</span><span id="coach-label">YOUR PRACTICE</span><span class="coach-number" id="move-count"></span></div>
               <div class="coach-content">
+                <div id="challenge-controls" class="challenge-controls" hidden>
+                  <label for="challenge-track">Challenge track</label>
+                  <select id="challenge-track"><option value="play">Play</option><option value="face">Face</option></select>
+                  <label for="challenge-line">Challenge line</label>
+                  <select id="challenge-line"></select>
+                  <small>Changing either selection restarts the challenge.</small>
+                </div>
                 <p class="status-kicker" id="status-kicker"></p>
                 <h2 id="status-title"></h2>
                 <p id="status-message"></p>
@@ -98,6 +106,31 @@
       </main>
       <p id="app-notice" class="app-notice" role="status" hidden></p>
     </div>
+    <dialog id="playback-dialog" class="playback-dialog" aria-labelledby="playback-title">
+      <div class="playback-heading">
+        <h2 id="playback-title">Playback</h2>
+        <button id="playback-close" class="secondary-button" type="button" aria-label="Close playback">Close</button>
+      </div>
+      <div id="playback-source-controls" class="playback-source" hidden>
+        <label for="playback-source">Replay or preview</label>
+        <select id="playback-source"></select>
+        <p>Previewing during an active attempt counts as a hint. Restart for a fresh attempt.</p>
+      </div>
+      <div class="playback-layout">
+        <div id="playback-board" class="board playback-board" role="group" aria-label="Playback chess board"></div>
+        <div class="playback-details">
+          <p id="playback-position" role="status" aria-live="polite"></p>
+          <div id="playback-notation" class="playback-notation" aria-label="Move notation"></div>
+        </div>
+      </div>
+      <div class="playback-controls" aria-label="Playback controls">
+        <button id="playback-start" class="secondary-button" type="button" aria-label="Go to start">|◀</button>
+        <button id="playback-previous" class="secondary-button" type="button" aria-label="Previous move">◀</button>
+        <button id="playback-play" class="secondary-button" type="button">Play</button>
+        <button id="playback-next" class="secondary-button" type="button" aria-label="Next move">▶</button>
+        <button id="playback-end" class="secondary-button" type="button" aria-label="Go to end">▶|</button>
+      </div>
+    </dialog>
     <dialog id="promotion-dialog" aria-labelledby="promotion-title">
       <h2 id="promotion-title">Choose a promotion</h2>
       <div class="promotion-options">

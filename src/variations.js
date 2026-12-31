@@ -25,6 +25,31 @@ const alternatives = {
   grunfeld: ['Neo-Grünfeld', 'd4 Nf6 c4 g6 Nc3 Bg7 Nf3 O-O g3 d5']
 };
 
+const additionalVariations = {
+  italian: [
+    ['giuoco-pianissimo', 'Giuoco Pianissimo', 'e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 Nc3 d6']
+  ],
+  'queens-gambit': [
+    ['three-knights', 'Three Knights Variation', 'd4 d5 c4 e6 Nf3 Nf6 Nc3 Be7 Bf4 O-O'],
+    ['queens-gambit-accepted', "Queen's Gambit Accepted", 'd4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5']
+  ],
+  sicilian: [
+    ['taimanov', 'Taimanov Variation', 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7'],
+    ['alapin', 'Alapin Variation', 'e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 cxd4 Nc6']
+  ],
+  'caro-kann': [
+    ['bronstein-larsen', 'Bronstein-Larsen Variation', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Nxf6+ gxf6'],
+    ['advance', 'Advance Variation', 'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5']
+  ],
+  'ruy-lopez': [
+    ['worrall-attack', 'Worrall Attack', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 Qe2 b5 Bb3 Be7']
+  ],
+  french: [
+    ['rubinstein', 'Rubinstein Variation', 'e4 e6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Nf3 Ngf6'],
+    ['advance', 'Advance Variation', 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6']
+  ]
+};
+
 function movesFromSan(san, name) {
   const game = new Chess();
   return san.split(' ').map((notation) => {
@@ -42,8 +67,15 @@ export function variationsFor(opening) {
       ? [...opening.moves, ['d1', 'f3', 'Qxf3', 'Recapture with the queen and attack f7.'], ['d8', 'f6', 'Qf6']]
       : opening.moves;
     cache.set(opening.id, [
-      { id: 'main', name: opening.id === 'kings-gambit' ? 'Muzio Gambit' : 'Main line', moves: mainMoves },
-      { id: 'alternative', name, moves: movesFromSan(san, name) }
+      {
+        id: 'main',
+        name: opening.id === 'kings-gambit' ? 'Muzio Gambit' : 'Main line',
+        moves: mainMoves.map((move) => move[3] ? move : [...move.slice(0, 3), `A move in the ${opening.name}.`])
+      },
+      { id: 'alternative', name, moves: movesFromSan(san, name) },
+      ...(additionalVariations[opening.id] || []).map(([id, name, san]) => ({
+        id, name, moves: movesFromSan(san, name)
+      }))
     ]);
   }
   return cache.get(opening.id);

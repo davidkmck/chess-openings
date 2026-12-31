@@ -4,6 +4,7 @@ import { chooseCatalogMove } from './opening-frequency.js';
 import { openings } from './openings.js';
 import { scorePractice, readProgress, recordPractice } from './scoring.js';
 import { variationsFor } from './variations.js';
+import { initPlayback } from './playback.js';
 
 const $ = (id) => document.getElementById(id);
 const files = 'abcdefgh';
@@ -38,6 +39,8 @@ let turnElapsed = 0;
 let turnStarted = null;
 let hintedTurns = 0;
 let matchingVariations = [];
+let challengeTrack = 'play';
+let challengeLine = 'auto';
 let engineMode = false;
 let engineWorker = null;
 let playResult = null;
@@ -49,8 +52,20 @@ function variationIds(item) {
   return variationsFor(item).map((variation) => variation.id);
 }
 
-function openingProgress(item) {
-  return readProgress(progress[item.id], variationIds(item), item.id !== 'kings-gambit');
+function openingProgress(item, track = 'play') {
+  const saved = track === 'play' ? progress[item.id] : progress[item.id]?.face;
+  return readProgress(saved, variationIds(item), track === 'play' && item.id !== 'kings-gambit');
+}
+
+function challengeColor(item = opening, track = challengeTrack) {
+  return track === 'play' ? item.color : item.color === 'w' ? 'b' : 'w';
+}
+
+function recommendedVariation(variations = matchingVariations) {
+  const current = openingProgress(opening, challengeTrack);
+  return variations.find((variation) => !current.masteredVariations.includes(variation.id))
+    || variations.find((variation) => !current.unassistedVariations.includes(variation.id))
+    || variations[current.finishes % variations.length];
 }
 
 function challengeMoves() {
@@ -64,7 +79,7 @@ function challengeMoves() {
 }
 
 function resumeTurnClock() {
-  if (mode === 'challenge' && (state === 'turn' || state === 'incorrect' || state === 'unsupported') && !document.hidden && turnStarted === null) {
+  if (mode === 'challenge' && (state === 'turn' || state === 'incorrect' || state === 'unsupported') && !document.hidden && !$('playback-dialog').open && turnStarted === null) {
     turnStarted = performance.now();
   }
 }
@@ -168,6 +183,8 @@ function saveSession() {
       hinted,
       state,
       openingId: opening.id,
+      challengeTrack,
+      challengeLine,
       mistakes,
       hintedTurns,
       turnTimes: [...turnTimes],
@@ -238,6 +255,12 @@ function decodeSession(savedMode, snapshot) {
   for (const move of snapshot.moves) restoredGame.move(move);
   const restoredOpening = openings.find((item) => item.id === snapshot.openingId);
   if (!restoredOpening) throw new Error('Unknown challenge opening.');
+  const restoredTrack = snapshot.challengeTrack === undefined ? 'play' : snapshot.challengeTrack;
+  const restoredLine = snapshot.challengeLine === undefined ? 'auto' : snapshot.challengeLine;
+  if (!['play', 'face'].includes(restoredTrack)
+    || (restoredLine !== 'auto' && !variationsFor(restoredOpening).some((variation) => variation.id === restoredLine))) {
+    throw new Error('Invalid challenge selection.');
+  }
   if (snapshot.selected !== null && (typeof snapshot.selected !== 'string'
     || !/^[a-h][1-8]$/.test(snapshot.selected) || restoredGame.get(snapshot.selected)?.color !== restoredGame.turn())) {
     throw new Error('Invalid selected square.');
@@ -259,20 +282,22 @@ function decodeSession(savedMode, snapshot) {
   let restoredVariations = [];
   if (savedMode === 'challenge') {
     restoredVariations = variationsFor(restoredOpening).filter((variation) =>
-      snapshot.moves.every((move, index) => variation.moves[index]?.[2] === move));
-    const ownMoves = restoredGame.history({ verbose: true }).filter((move) => move.color === restoredOpening.color).length;
+      (restoredLine === 'auto' || variation.id === restoredLine)
+      && snapshot.moves.every((move, index) => variation.moves[index]?.[2] === move));
+    const color = challengeColor(restoredOpening, restoredTrack);
+    const ownMoves = restoredGame.history({ verbose: true }).filter((move) => move.color === color).length;
     if (!restoredVariations.length || snapshot.turnTimes.length !== ownMoves
       || snapshot.completed !== (snapshot.state === 'complete')
       || (snapshot.completed && snapshot.moves.length !== restoredVariations[0].moves.length)
       || (!snapshot.completed && snapshot.moves.length >= restoredVariations[0].moves.length)
-      || (snapshot.state === 'opponent' && restoredGame.turn() === restoredOpening.color)
-      || (['turn', 'incorrect', 'unsupported'].includes(snapshot.state) && restoredGame.turn() !== restoredOpening.color)
+      || (snapshot.state === 'opponent' && restoredGame.turn() === color)
+      || (['turn', 'incorrect', 'unsupported'].includes(snapshot.state) && restoredGame.turn() !== color)
       || (snapshot.completed && (!snapshot.completion
         || ['name', 'score', 'details', 'record', 'mastery'].some((part) => typeof snapshot.completion[part] !== 'string')))) {
       throw new Error('Invalid challenge session.');
     }
   }
-  return { game: restoredGame, opening: restoredOpening, variations: restoredVariations };
+  return { game: restoredGame, opening: restoredOpening, variations: restoredVariations, track: restoredTrack, line: restoredLine };
 }
 
 function closeSessionDialogs() {
@@ -302,6 +327,8 @@ function restoreSession(nextMode) {
   game = restored.game;
   opening = restored.opening;
   matchingVariations = restored.variations;
+  challengeTrack = restored.track;
+  challengeLine = restored.line;
   flipped = snapshot.flipped;
   selected = snapshot.selected;
   hinted = snapshot.hinted;
@@ -350,15 +377,18 @@ function switchMode(nextMode, nextOpening = null) {
   saveSession();
   const snapshot = sessions[nextMode];
   if ((!nextOpening || snapshot?.openingId === nextOpening.id) && restoreSession(nextMode)) return;
-  if (nextOpening) opening = nextOpening;
+  if (nextOpening) {
+    opening = nextOpening;
+    challengeLine = 'auto';
+  }
   start(nextMode, nextMode === 'play');
 }
 
-function masteryStar(mastery) {
+function masteryStar(mastery, track = '') {
   const star = document.createElement('span');
   star.className = `mastery-star${mastery === 'half' ? ' half' : ''}`;
   star.textContent = mastery === 'half' ? '☆' : '★';
-  star.setAttribute('aria-label', mastery === 'half' ? 'half-star mastery' : 'full-star mastery');
+  star.setAttribute('aria-label', `${track ? `${track} ` : ''}${mastery === 'half' ? 'half-star mastery' : 'full-star mastery'}`);
   return star;
 }
 
@@ -369,16 +399,21 @@ function renderMenu() {
   const list = $('opening-list');
   list.replaceChildren();
   for (const item of openings) {
-    const { finishes: count, mastery, masteredVariations } = openingProgress(item);
+    const played = openingProgress(item, 'play');
+    const faced = openingProgress(item, 'face');
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'opening-card';
     button.setAttribute('aria-pressed', String(mode === 'challenge' && item.id === opening.id));
     const label = document.createElement('span');
     label.textContent = item.name;
-    if (mastery) label.append(' ', masteryStar(mastery));
     const detail = document.createElement('small');
-    detail.textContent = `${item.tag} · ${count} ${count === 1 ? 'FINISH' : 'FINISHES'} · ${masteredVariations.length}/${variationIds(item).length} LINES`;
+    detail.append(`PLAY ${played.masteredVariations.length}/${variationIds(item).length} `);
+    if (played.mastery) detail.append(masteryStar(played.mastery, 'Play'));
+    else detail.append('—');
+    detail.append(` · FACE ${faced.masteredVariations.length}/${variationIds(item).length} `);
+    if (faced.mastery) detail.append(masteryStar(faced.mastery, 'Face'));
+    else detail.append('—');
     button.append(label, detail);
     button.addEventListener('click', () => {
       switchMode('challenge', item);
@@ -397,7 +432,7 @@ function start(nextMode, preserveOrientation = false) {
   playResult = null;
   closeSessionDialogs();
   mode = nextMode;
-  if (!preserveOrientation) flipped = mode === 'challenge' && opening.color === 'b';
+  if (!preserveOrientation) flipped = mode === 'challenge' && challengeColor() === 'b';
   game = new Chess();
   selected = null;
   hinted = false;
@@ -408,8 +443,10 @@ function start(nextMode, preserveOrientation = false) {
   hintedTurns = 0;
   completed = false;
   recognition = [];
-  matchingVariations = mode === 'challenge' ? variationsFor(opening) : [];
-  state = mode === 'challenge' && opening.color === 'b' ? 'opponent' : 'turn';
+  matchingVariations = mode === 'challenge'
+    ? variationsFor(opening).filter((variation) => challengeLine === 'auto' || variation.id === challengeLine)
+    : [];
+  state = mode === 'challenge' && challengeColor() === 'b' ? 'opponent' : 'turn';
   resumeTurnClock();
   $('menu').open = false;
   renderMenu();
@@ -593,7 +630,10 @@ function resumePlay() {
 
 function scheduleOpponent() {
   timer = setTimeout(() => {
-    const move = matchingVariations[0].moves[game.history().length];
+    const index = game.history().length;
+    const move = recommendedVariation().moves[index];
+    matchingVariations = matchingVariations.filter((variation) =>
+      variation.moves[index]?.[0] === move[0] && variation.moves[index]?.[1] === move[1]);
     try {
       game.move({ from: move[0], to: move[1] });
     } catch (error) {
@@ -615,15 +655,20 @@ function scheduleOpponent() {
 function finish() {
   if (!completed) {
     completed = true;
-    const previous = openingProgress(opening);
+    const previous = openingProgress(opening, challengeTrack);
     const variation = matchingVariations[0];
     const ids = variationIds(opening);
     const score = scorePractice(turnTimes, mistakes, hintedTurns);
-    progress[opening.id] = recordPractice(previous, score, mistakes, hintedTurns, variation.id, ids, false);
-    const current = openingProgress(opening);
+    const result = recordPractice(previous, score, mistakes, hintedTurns, variation.id, ids, false);
+    const saved = progress[opening.id];
+    const existing = saved && typeof saved === 'object' ? saved : { finishes: saved };
+    progress[opening.id] = challengeTrack === 'play'
+      ? { ...result, ...(existing.face ? { face: existing.face } : {}) }
+      : { ...existing, face: result };
+    const current = openingProgress(opening, challengeTrack);
     saveProgress();
     renderMenu();
-    $('completion-name').textContent = `${opening.name} · ${variation.name}`;
+    $('completion-name').textContent = `${challengeTrack === 'play' ? 'Play' : 'Face'} ${opening.name} · ${variation.name}`;
     $('completion-score').textContent = `${score} / 1000`;
     $('completion-details').textContent = `${mistakes} ${mistakes === 1 ? 'retry' : 'retries'} · ${hintedTurns} ${hintedTurns === 1 ? 'hinted turn' : 'hinted turns'}`;
     $('completion-record').textContent = previous.bestScore === null ? 'Your first best score!' : score > previous.bestScore ? 'New personal best!' : `Personal best: ${previous.bestScore}`;
@@ -836,7 +881,7 @@ function renderBoard(hints) {
 function renderPlayers() {
   const top = flipped ? 'w' : 'b';
   const bottom = flipped ? 'b' : 'w';
-  const userColor = mode === 'play' ? playerColor() : opening.color;
+  const userColor = mode === 'play' ? playerColor() : challengeColor();
   const label = (color) => `${color === 'w' ? 'WHITE' : 'BLACK'}${mode !== 'explore' ? (color === userColor ? ' / YOU' : ' / COMPUTER') : ''}`;
   $('board-top-player').textContent = label(top);
   $('board-bottom-player').textContent = label(bottom);
@@ -856,14 +901,15 @@ function renderPlayers() {
 }
 
 function renderChallenge(history) {
-  const counts = matchingVariations.map((variation) => variation.moves.filter((_, i) => i % 2 === (opening.color === 'w' ? 0 : 1)).length);
+  const color = challengeColor();
+  const counts = matchingVariations.map((variation) => variation.moves.filter((_, i) => i % 2 === (color === 'w' ? 0 : 1)).length);
   const ownMoves = Math.max(...counts);
   const moveTotal = Math.min(...counts) === ownMoves ? String(ownMoves) : `${Math.min(...counts)}–${ownMoves}`;
-  const done = history.filter((_, i) => i % 2 === (opening.color === 'w' ? 0 : 1)).length;
+  const done = history.filter((_, i) => i % 2 === (color === 'w' ? 0 : 1)).length;
   $('training-category').textContent = 'OPENING CHALLENGE';
   $('opening-name').textContent = opening.name;
-  $('side-pill').textContent = `PLAYING ${opening.color === 'w' ? 'WHITE' : 'BLACK'}`;
-  const progress = openingProgress(opening);
+  $('side-pill').textContent = `${challengeTrack === 'play' ? 'PLAY' : 'FACE'} · ${color === 'w' ? 'WHITE' : 'BLACK'}`;
+  const progress = openingProgress(opening, challengeTrack);
   const best = progress.bestScore;
   $('best-score').textContent = best === null ? 'BEST —' : `BEST ${best}`;
   $('board-progress').textContent = `${done} / ${moveTotal} MOVES`;
@@ -880,6 +926,20 @@ function renderChallenge(history) {
       variationProgress.append(' ', masteryStar(progress.unassistedVariations.includes(variation.id) ? 'full' : 'half'));
     }
   });
+  $('challenge-track').value = challengeTrack;
+  const lineSelect = $('challenge-line');
+  lineSelect.replaceChildren();
+  const automatic = document.createElement('option');
+  automatic.value = 'auto';
+  automatic.textContent = 'Recommended';
+  lineSelect.append(automatic);
+  for (const variation of variationsFor(opening)) {
+    const option = document.createElement('option');
+    option.value = variation.id;
+    option.textContent = variation.name;
+    lineSelect.append(option);
+  }
+  lineSelect.value = challengeLine;
   $('hint-button').disabled = state === 'opponent' || state === 'complete' || state === 'error';
   $('status-kicker').textContent = state === 'complete' ? 'LINE COMPLETE' : state === 'opponent' ? 'THEIR TURN' : state === 'error' ? 'CHALLENGE ERROR' : 'YOUR TURN';
   $('status-title').textContent = state === 'complete' ? 'Nicely played.' : state === 'opponent' ? 'Their move.' : state === 'incorrect' ? 'That move isn’t legal.' : state === 'unsupported' ? 'Outside these practice lines.' : state === 'error' ? 'Unable to continue.' : 'Find your move.';
@@ -890,7 +950,7 @@ function renderChallenge(history) {
     : state === 'unsupported' ? 'This legal move isn’t in the practiced variations. It may still be good; no retry penalty was applied.'
     : state === 'error' ? 'Choose another challenge or restart.'
     : hinted ? `Practiced ${challengeMoves().length === 1 ? 'move' : 'moves'}: ${challengeMoves().map((move) => move.san).join(', ')}.${challengeMoves().length === 1 ? ` ${challengeMoves()[0].note}` : ''}`
-    : 'Select a piece, then choose its destination.';
+    : `Suggested line: ${recommendedVariation().name}. Select a piece, then choose its destination.`;
 }
 
 function renderExplore(history) {
@@ -974,6 +1034,8 @@ function render() {
     ? `Catalogued moves: ${hints.map((move) => move.san).join(', ')}.`
     : 'No catalogued next moves from this position.';
   $('undo-button').hidden = mode === 'challenge';
+  $('challenge-controls').hidden = mode !== 'challenge';
+  $('playback-button').disabled = state === 'opponent' || state === 'loading' || pendingPromotion !== null;
   $('challenge-progress').hidden = mode !== 'challenge';
   $('best-score').hidden = mode !== 'challenge';
   $('catalog-options').hidden = mode !== 'play' || state !== 'catalog-end';
@@ -1016,6 +1078,15 @@ $('play-mode').addEventListener('click', () => {
 $('board-theme').addEventListener('change', updateAppearance);
 $('piece-style').addEventListener('change', updateAppearance);
 $('piece-colors').addEventListener('change', updateAppearance);
+$('challenge-track').addEventListener('change', () => {
+  challengeTrack = $('challenge-track').value;
+  challengeLine = 'auto';
+  start('challenge');
+});
+$('challenge-line').addEventListener('change', () => {
+  challengeLine = $('challenge-line').value;
+  start('challenge', true);
+});
 $('hint-button').addEventListener('click', () => {
   if (mode === 'challenge' && !hinted) hintedTurns++;
   hinted = mode === 'challenge' ? true : !hinted;
@@ -1093,6 +1164,23 @@ for (const id of ['catalog-dialog', 'result-dialog', 'completion-dialog']) {
 }
 document.addEventListener('click', (event) => {
   if (!$('menu').contains(event.target)) $('menu').open = false;
+});
+
+initPlayback({
+  getMoves: () => game.history(),
+  getVariations: () => mode === 'challenge' ? variationsFor(opening) : [],
+  onOpen: pauseTurnClock,
+  onClose: () => {
+    resumeTurnClock();
+    saveSession();
+  },
+  onPreview: () => {
+    if (mode === 'challenge' && !completed && !hinted) {
+      hintedTurns++;
+      hinted = true;
+      render();
+    }
+  }
 });
 
 $('install-button').addEventListener('click', async () => {
